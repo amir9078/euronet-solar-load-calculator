@@ -49,7 +49,9 @@ The first three lists apply to every country. A country's own list (`ae`, `sa`, 
 
 `data/stock.json` is public and holds only free stock (on hand minus reserved) for catalogue items, capped at 50, per selling company. The UAE and every other country use EURONET UAE, Saudi Arabia uses EURONET KSA and Nigeria uses EURONET NIGERIA. No costs, prices or warehouse locations.
 
-To refresh it
+It refreshes by itself. The `Refresh stock from Odoo` workflow (`.github/workflows/stock.yml`) runs every 6 hours, and on demand from the Actions tab. It reads stock from Odoo over the API with `scripts/pull-odoo.mjs` (read-only), builds `data/stock.json`, runs the tests and publishes. It needs four repository secrets under Settings, Secrets and variables, Actions: `ODOO_URL`, `ODOO_DB`, `ODOO_USER` and `ODOO_API_KEY` (an Odoo API key for a user who can read Inventory in the three selling companies). If Odoo cannot be reached or returns nothing, the published stock is left as it is.
+
+To refresh it by hand
 
 1. Export products and stock quants for the solar categories from Odoo into `_data/odoo-stock.json` (git-ignored, never committed). The format is in `scripts/build-stock.mjs`.
 2. Run `node scripts/build-stock.mjs`. It prints which catalogue items it found and which in-stock Odoo items are not in the catalogue yet (`--unmatched`).
