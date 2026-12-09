@@ -26,7 +26,7 @@
   /* ---------- state ---------- */
   function defaults() {
     return { goal: 'backup', loadMode: 'appliances', loadW: 2000, homeKWh: 0, motors: true, preset: 'custom', qty: {}, region: 'ae', duration: 'short', hours: 3,
-      solar: true, coverage: 0.4, psh: 5.5, simult: 0.8, pumpHp: 3, pumpType: 'ac', depthM: 40, outletIn: 3, monthlyKWh: 25000, peakKW: 80, bizMode: 'hybrid', custom: {}, own: [], view: 0, all: false, search: '' };
+      solar: true, coverage: 0.4, psh: 5.5, simult: 1, pumpHp: 3, pumpType: 'ac', depthM: 40, outletIn: 3, monthlyKWh: 25000, peakKW: 80, bizMode: 'hybrid', custom: {}, own: [], view: 0, all: false, search: '' };
   }
   var state = defaults();
   var KEEP = ['goal', 'loadMode', 'loadW', 'homeKWh', 'motors', 'preset', 'qty', 'region', 'duration', 'hours', 'solar', 'coverage', 'psh', 'simult', 'pumpHp', 'pumpType', 'depthM', 'outletIn', 'monthlyKWh', 'peakKW', 'bizMode', 'custom', 'own'];
@@ -61,7 +61,6 @@
     if (typeof src.solar === 'boolean') s.solar = src.solar;
     if (isFinite(+src.coverage)) s.coverage = clamp(+src.coverage, 0.1, 1);
     if (isFinite(+src.psh)) s.psh = clamp(+src.psh, 3, 7.5);
-    if ([0.6, 0.8, 1].indexOf(+src.simult) > -1) s.simult = +src.simult;
     if (D.PUMPS.some(function (p) { return p.hp === +src.pumpHp; })) s.pumpHp = +src.pumpHp;
     if (['ac', 'sub', 'surf'].indexOf(src.pumpType) > -1) s.pumpType = src.pumpType;
     if (+src.depthM > 0) s.depthM = clamp(Math.round(+src.depthM), 1, 300);
@@ -110,38 +109,20 @@
       return '<label class="chip"><input type="radio" name="duration" value="' + d.id + '"' + (state.duration === d.id ? ' checked' : '') + '>' +
         '<span class="chip-body"><span class="chip-title">' + esc(d.label) + '</span><span class="chip-hint">' + d.hours + ' hours</span></span></label>';
     }).join('');
-    $('#together').innerHTML = [[0.6, 'A few things at a time', 'About 60%'], [0.8, 'A typical household', 'About 80%'], [1, 'Almost everything together', '100%']].map(function (o) {
-      return '<label class="radio-item"><input type="radio" name="together" value="' + o[0] + '"' + (o[0] === state.simult ? ' checked' : '') + '>' +
-        '<span class="ri-body"><strong>' + o[1] + '</strong><span>' + o[2] + '</span></span></label>';
-    }).join('');
     renderAppliances();
     syncControls();
   }
 
-  // the three figures everything is sized on, with running load against motor start on a bar
   function meter(L, note) {
-    var top = [1500, 3000, 6000, 12000, 25000, 50000, 200000].filter(function (x) { return x >= L.peakW; })[0] || 200000;
-    return '<div class="lm-figs"><div><span>Running load</span><b>' + pw(L.runW) + '</b></div><div><span>Motor start</span><b>' + (L.surgeExtraW ? pw(L.peakW) : 'None') + '</b></div><div><span>Used a day</span><b>' + kwh(L.dailyWh / 1000) + '</b></div></div>' +
-      '<div class="lm-track"><i class="lm-peak" style="width:' + Math.min(100, L.peakW / top * 100) + '%"></i><i class="lm-run" style="width:' + Math.min(100, L.runW / top * 100) + '%"></i></div>' +
+    return '<div class="lm-figs"><div><span>Total load</span><b>' + pw(L.runW) + '</b></div><div><span>Used in a day</span><b>' + kwh(L.dailyWh / 1000) + '</b></div></div>' +
       '<p class="hint">' + esc(note) + '</p>';
   }
 
   function syncControls() {
-    var g = state.goal;
-    var biz = g === 'biz';
-    $('#q-duration').hidden = g === 'grid' || g === 'pump' || (biz && state.bizMode === 'grid');
-    $('#solar-row').hidden = g !== 'backup';
     $('#solar').checked = state.solar;
-    var dir = direct();
-    $('#hours-block').hidden = g === 'grid' || g === 'pump' || (biz && state.bizMode === 'grid');
-    $('#coverage-block').hidden = g === 'pump' || (g === 'backup' && !state.solar);
-    $('#together-block').hidden = g === 'pump' || biz || dir;
-    $('#hours').value = state.hours; $('#hours-out').textContent = state.hours + ' h';
-    $('#coverage').value = Math.round(state.coverage * 100); $('#coverage-out').textContent = Math.round(state.coverage * 100) + '%';
-    $('#psh').value = nd(state.psh, 1);
     var L = E.computeLoad(state.qty, AD(), state.simult);
-    $('#appl-meter').innerHTML = meter(L, !L.count ? 'Nothing picked yet. Tap your appliances above.' : L.connectedW > A.maxConnectedW ? 'A load this size needs a site survey. Our engineers will size it with you.'
-      : L.count + ' items, ' + pw(L.connectedW) + ' if all were on at once.' + (L.surgeFrom && L.surgeExtraW ? ' Biggest motor start: ' + L.surgeFrom.name + '.' : ''));
+    $('#appl-meter').innerHTML = meter(L, !L.count ? 'Nothing picked yet. Tap your appliances above.' : L.connectedW > A.maxConnectedW ? 'This is a big load. Our engineers will size it with you.'
+      : 'Everything on your list, switched on together.');
   }
 
   /* ---------- appliance list (fine-tune) ---------- */
@@ -211,111 +192,32 @@
 
   function short(name) { return name.replace(/ Hybrid Inverter| Off Grid Inverter| Inverter/i, '').replace(/^Hybrid /, '').replace(/ Series/, ''); }
 
-  function diagram(sys, res) {
-    if (sys.dcPump) return '';
-    var inv = sys.inverter.item, L = res.load;
-    var family = { 'Pump Inverter': 'Pump drive', 'PV Inverter': 'Grid inverter' }[inv.series] || inv.series.replace(' Series', '');
-    var invLabel = (sys.inverter.units > 1 ? sys.inverter.units + ' x ' : '') + (inv.kind === 'ess' ? 'Storage ' : family + ' ') + pw(inv.ratedW);
-    if (sys.extraInverters && sys.extraInverters.length && !sys.acCoupled) invLabel = [sys.inverter].concat(sys.extraInverters).map(function (x) { return x.units + ' x ' + pw(x.item.ratedW); }).join(' + ');
-    var end = sys.goal === 'pump' ? ['Pump', state.pumpHp + ' HP motor'] : sys.goal === 'biz' ? ['Your site', pw(L.runW) + ' highest load'] : ['Your home', pw(L.runW) + ' running'];
-    function node(x, y, w, t1, t2) {
-      return '<g class="node"><rect x="' + (x - w / 2) + '" y="' + (y - 34) + '" width="' + w + '" height="68" rx="12"/>' +
-        '<text class="t1" x="' + x + '" y="' + (y - 4) + '" text-anchor="middle">' + esc(t1) + '</text><text class="t2" x="' + x + '" y="' + (y + 20) + '" text-anchor="middle">' + esc(t2) + '</text></g>';
-    }
-    var hasBat = !!sys.battery, hasGrid = sys.goal === 'backup' || sys.goal === 'grid' || (sys.goal === 'biz' && sys.bizMode !== 'off');
-    var left = sys.pv ? [sys.pv.count + ' x ' + sys.pv.panel.wp + ' W', nd(sys.pv.kWp, 2) + ' kWp of panels'] : ['Grid charging', 'no panels'];
-    var mid = [invLabel, inv.busV ? inv.busV + ' V battery bus' : (inv.phase === 3 ? 'three-phase' : 'single-phase')];
-    var bat = !hasBat ? null : sys.battery.builtIn ? ['Built-in battery', kwh(sys.battery.totalKWh)] : sys.battery.model.chem === 'hv' ? [sys.battery.units + ' x ' + kwh(sys.battery.model.kWh) + ' pack', kwh(sys.battery.totalKWh) + ' at ' + sys.battery.model.v + ' V'] : [sys.battery.units + ' x ' + nd(sys.battery.model.v, 1) + ' V ' + sys.battery.model.ah + ' Ah', kwh(sys.battery.totalKWh) + ' battery'];
-    var grid = hasGrid ? ['Grid', (sys.goal === 'grid' || sys.bizMode === 'grid') ? 'tops up and takes extra' : 'charges when it is on'] : null;
-    if ($('#answer').clientWidth < 520) {
-      // phone: chain runs top to bottom, battery and grid sit beside it
-      var v = '<svg viewBox="0 0 360 320" role="img" aria-label="How the parts connect">';
-      if (sys.pv) v += '<path class="flow sun" d="M95 76 L95 120"/>';
-      v += '<path class="flow" d="M95 188 L95 232"/>';
-      if (hasBat) v += '<path class="flow" d="M182 154 L190 154"/>';
-      if (hasGrid) v += '<path class="flow grid" d="M190 266 L182 266"/>';
-      v += node(95, 42, 172, left[0], left[1]) + node(95, 154, 172, mid[0], mid[1]) + node(95, 266, 172, end[0], end[1]);
-      if (bat) v += node(273, 154, 162, bat[0], bat[1]);
-      if (grid) v += node(273, 266, 162, grid[0], grid[1]);
-      return '<div class="diagram diagram-v">' + v + '</svg></div>';
-    }
-    var s = '<svg viewBox="0 0 640 ' + (hasBat || hasGrid ? 250 : 108) + '" role="img" aria-label="How the parts connect">';
-    if (sys.pv) s += '<path class="flow sun" d="M178 52 L218 52"/>';
-    s += '<path class="flow" d="M422 52 L462 52"/>';
-    if (hasBat) s += '<path class="flow" d="M320 86 L320 160"/>';
-    if (hasGrid) s += '<path class="flow grid" d="M552 160 L552 86"/>';
-    if (sys.pv) s += node(92, 52, 172, sys.pv.count + ' x ' + sys.pv.panel.wp + ' W', nd(sys.pv.kWp, 2) + ' kWp of panels');
-    else s += node(92, 52, 172, 'Grid charging', 'no panels');
-    s += node(320, 52, 196, mid[0], mid[1]);
-    s += node(552, 52, 172, end[0], end[1]);
-    if (hasBat) s += node(320, 194, 196, bat[0], bat[1]);
-    if (hasGrid) s += node(552, 194, 172, 'Grid', (sys.goal === 'grid' || sys.bizMode === 'grid') ? 'tops up and takes extra' : 'charges when it is on');
-    return '<div class="diagram">' + s + '</svg></div>';
-  }
-
-  // backup time in words: at the draw the battery was sized on, and with the whole load on when that is shorter
-  function backupWords(sys, L) {
-    var full = sys.battery.usableKWh * 1000 * A.invEff / L.runW;
-    return full >= sys.battery.runtimeH * 0.97 ? null : { normal: hrs(sys.battery.runtimeH), full: hrs(full) };
-  }
   function headline(sys, res) {
-    var L = res.load;
-    var bw = sys.battery && sys.goal !== 'pump' ? backupWords(sys, L) : null;
-    if (sys.dcPump) return sys.inverter.item.type === 'sub' ? 'A DC borewell pump rated to ' + sys.inverter.item.head + ' m of head for your ' + state.depthM + ' m well. It runs straight from solar panels, no battery.' : 'A ' + sys.inverter.item.outlet + ' inch DC surface pump that runs straight from solar panels, no battery.';
-    if (sys.goal === 'pump') return 'Runs a ' + state.pumpHp + ' HP pump straight from the sun through the day. No battery needed.';
-    if (sys.goal === 'biz' && sys.bizMode === 'grid') return 'A ' + nd(sys.pv.kWp, 0) + ' kWp plant making about ' + kwh(sys.pv.yieldKWh) + ' a day, around ' + pct(sys.pv.coverage) + ' of what the site uses.';
-    if (sys.goal === 'biz') return (bw ? 'Carries your site for about ' + bw.normal + ' of normal running, or ' + bw.full + ' with the full ' + pw(L.runW) + ' on, from ' : 'Carries your ' + pw(L.runW) + ' site for about ' + hrs(sys.battery.runtimeH) + ' on ') + kwh(sys.battery.totalKWh) + ' of storage, with ' + nd(sys.pv.kWp, 0) + ' kWp of solar making about ' + kwh(sys.pv.yieldKWh) + ' a day.';
-    if (sys.goal === 'grid') return 'Makes about ' + kwh(sys.pv.yieldKWh) + ' a day, around ' + pct(sys.pv.coverage) + ' of the electricity you use.';
-    var t = bw ? 'Covers about ' + bw.normal + ' of your normal use on battery, or ' + bw.full + ' with the full ' + pw(L.runW) + ' running' : 'Keeps your ' + pw(L.runW) + ' load going for about ' + hrs(sys.battery.runtimeH) + ' on battery';
-    if (sys.pv) t += ', and the panels make about ' + kwh(sys.pv.yieldKWh) + ' a day';
+    var t = 'This system runs your home for about ' + hrs(sys.battery.runtimeH) + ' in a power cut';
+    if (sys.pv) t += ', and its solar panels make about ' + kwh(sys.pv.yieldKWh) + ' a day';
     return t + '.';
   }
 
-  var ALT_NAMES = { lead: 'Lead-acid battery version', outdoor: 'Outdoor IP65 version', lithium: 'Lithium battery version', other: 'Another inverter mix', first: 'Our first choice, to order', budget: 'Transformer or budget inverter', 'fam-lv': 'Low-voltage hybrids in parallel', 'fam-hv': 'Ultra Series with high-voltage battery', 'fam-ess': 'All-in-one storage cabinet' };
-
   function partsHtml(sys, res) {
-    var inv = sys.inverter.item, html = '', L = res.load, home = sys.goal !== 'pump' && sys.goal !== 'biz';
-    var cap = inv.ratedW * sys.inverter.units;
-    var whyInv = !home || sys.dcPump ? '' : 'It carries your ' + pw(L.runW) + ' at ' + pct(L.runW / cap) + ' of its ' + pw(cap) + ' rating' + (L.surgeExtraW ? ', and rides through the ' + pw(L.peakW) + ' motor start.' : '.');
-    var whyBat = !home || !sys.battery ? '' : 'It gives about ' + hrs(sys.battery.runtimeH) + ' of your normal use' + (sys.battery.model && sys.battery.model.chem === 'lfp' ? ', and lithium lasts years longer than lead-acid.' : '.');
-    var whyPv = !home || !sys.pv ? '' : 'They make about ' + kwh(sys.pv.yieldKWh) + ' a day, around ' + pct(Math.min(1, sys.pv.coverage)) + ' of what you use.';
-    var invLine = '<b>' + (sys.inverter.units > 1 ? sys.inverter.units + ' units in parallel' : '1 unit') + '</b> &middot; ' + pw(inv.ratedW) + (inv.busV ? ' &middot; ' + inv.busV + ' V battery' : '') + (inv.phase === 3 ? ' &middot; three-phase supply' : '') + ' &middot; ' + esc(inv.ip);
-    if (sys.battery && sys.battery.builtIn) invLine += ' &middot; ' + kwh(sys.battery.totalKWh) + ' battery built in';
-    if (sys.dcPump) invLine = '<b>1 unit</b> &middot; ' + (inv.type === 'sub' ? 'up to ' + inv.head + ' m head' : inv.outlet + ' inch outlet') + ' &middot; brushless DC, solar direct';
-    html += partRow(sys.dcPump ? 'DC solar pump' : inv.kind === 'pump' ? 'Pump drive' : inv.kind === 'ongrid' ? 'Grid-tied inverter' : inv.kind === 'lf' ? 'Backup inverter' : inv.kind === 'mf' ? 'Modified sine inverter' : inv.kind === 'ess' ? 'Storage cabinet' : 'Inverter', inv, invLine, sys.inverter.units, sys.inverter.short, whyInv);
-    (sys.extraInverters || []).forEach(function (x) {
-      html += partRow(sys.acCoupled ? 'Solar inverter, AC-coupled' : 'Grid-tied inverter', x.item, '<b>' + x.units + ' &times;</b> ' + pw(x.item.ratedW) + (x.item.phase === 3 ? ' &middot; three-phase' : '') + ' &middot; ' + esc(x.item.ip), x.units, x.short);
-    });
+    var inv = sys.inverter.item, html = '', L = res.load, n = sys.inverter.units;
+    html += partRow('Inverter', inv, '<b>' + n + ' &times;</b> ' + pw(inv.ratedW) + ' inverter', n, sys.inverter.short,
+      'It runs everything on your list together (' + pw(L.runW) + ')' + (L.surgeExtraW ? ' and handles the extra pull when an AC, fridge or pump starts.' : '.'));
     if (sys.battery && !sys.battery.builtIn) {
-      var b = sys.battery, m = b.model;
-      var wiring = m.chem === 'hv' ? (b.units > 1 ? b.units + ' packs in parallel' : 'single pack') + ' on ' + m.v + ' V' : m.chem === 'lfp' ? (b.units > 1 ? b.units + ' in parallel' : 'single unit') : b.parallel + (b.parallel > 1 ? ' strings' : ' string') + ' of ' + b.series + ' for ' + b.busV + ' V';
-      html += partRow('Battery', m, '<b>' + b.units + ' &times;</b> ' + wiring + ' &middot; ' + kwh(b.totalKWh) + ' total, ' + kwh(b.usableKWh) + ' usable', b.units, b.short, whyBat,
-        home && state.view === 0 ? '<div class="bat-adj" role="group" aria-label="Battery size"><button type="button" data-bat="-1" aria-label="Smaller battery">&minus;</button><span>Battery size</span><button type="button" data-bat="1" aria-label="Bigger battery">+</button></div>' : '');
+      var b = sys.battery;
+      html += partRow('Battery', b.model, '<b>' + b.units + ' &times;</b> ' + (b.units > 1 ? 'batteries' : 'battery') + ' &middot; ' + kwh(b.totalKWh) + ' in total', b.units, b.short,
+        'It keeps your home running for about ' + hrs(b.runtimeH) + ' in a power cut.' + (b.model.chem === 'lfp' ? ' Lithium batteries last for years.' : ''),
+        '<div class="bat-adj" role="group" aria-label="Battery size"><button type="button" data-bat="-1" aria-label="Smaller battery">&minus;</button><span>Battery size</span><button type="button" data-bat="1" aria-label="Bigger battery">+</button></div>');
     }
-    if (sys.controllers) html += partRow('Charge controller', sys.controllers.item, '<b>' + sys.controllers.units + ' &times; ' + sys.controllers.item.amps + ' A MPPT</b> &middot; carries up to ' + pw(sys.controllers.capW) + ' of panels on ' + sys.inverter.item.busV + ' V', sys.controllers.units, sys.controllers.short);
-    if (sys.pv) html += partRow('Solar panels', sys.pv.panel, '<b>' + sys.pv.count + ' &times; ' + sys.pv.panel.wp + ' W</b> &middot; ' + nd(sys.pv.kWp, 2) + ' kWp &middot; about ' + n0(sys.pv.areaM2) + ' m&sup2; of roof', sys.pv.count, sys.pv.short, whyPv);
+    if (sys.controllers) html += partRow('Solar charger', sys.controllers.item, '<b>' + sys.controllers.units + ' &times;</b> solar charger', sys.controllers.units, sys.controllers.short, 'It charges the battery from the panels.');
+    if (sys.pv) html += partRow('Solar panels', sys.pv.panel, '<b>' + sys.pv.count + ' &times;</b> ' + sys.pv.panel.wp + ' W panels &middot; about ' + n0(sys.pv.areaM2) + ' m&sup2; of roof', sys.pv.count, sys.pv.short,
+      'They make about ' + kwh(sys.pv.yieldKWh) + ' a day, around ' + pct(Math.min(1, sys.pv.coverage)) + ' of what you use.');
     return '<ul class="parts">' + html + '</ul>';
   }
 
   function statsHtml(sys, res) {
-    var t = [], L = res.load;
-    if (sys.goal !== 'pump' && sys.goal !== 'biz') { t.push(['Your load', pw(L.runW)]); t.push(['Used a day', kwh(L.dailyWh / 1000)]); }
-    if (sys.battery) t.push(['Backup', hrs(sys.battery.runtimeH)]);
+    var L = res.load, t = [['Total load', pw(L.runW)], ['Used in a day', kwh(L.dailyWh / 1000)], ['Backup time', hrs(sys.battery.runtimeH)]];
     if (sys.pv) t.push(['Solar a day', kwh(sys.pv.yieldKWh)]);
-    if (sys.goal !== 'pump' && sys.goal !== 'grid' && sys.loadPct) t.push(['Inverter load', pct(sys.loadPct)]);
-    if (sys.goal === 'biz' && sys.bizMode === 'grid') { t.push(['Plant size', nd(sys.pv.kWp, 0) + ' kWp']); t.push(['Share of use', pct(sys.pv.coverage)]); }
-    if (sys.goal === 'grid') { t.push(['Share of use', pct(sys.pv.coverage)]); t.push(['A month', kwh(sys.pv.monthlyKWh)]); }
-    if (sys.dcPump) { t.push(sys.inverter.item.type === 'sub' ? ['Max head', sys.inverter.item.head + ' m'] : ['Outlet', sys.inverter.item.outlet + ' inch']); t.push(['Power', 'Solar direct']); }
-    else if (sys.goal === 'pump') { t.push(['Drive size', pw(sys.inverter.item.ratedW)]); t.push(['Roof or ground', n0(sys.pv.areaM2) + ' m²']); }
-    return '<div class="stats">' + t.slice(0, 4).map(function (x) { return '<div class="stat-tile"><span class="k">' + x[0] + '</span><span class="v">' + x[1] + '</span></div>'; }).join('') + '</div>';
-  }
-
-  function kitHtml(sys) {
-    if (!sys.kit.length) return '';
-    return '<details class="kit"><summary>Fitting kit, ' + sys.kit.length + ' items' + (sys.kitShort.length ? ', ' + sys.kitShort.length + ' to order' : '') + '</summary><ul class="kit-list">' +
-      sys.kit.map(function (k) {
-        return '<li><span class="kq">' + k.qty + ' &times;</span><span>' + esc(k.item.name) + '<span class="why">' + esc(k.why) + '</span></span>' + stockChip(k.item, k.qty, k.short) + '</li>';
-      }).join('') + '</ul><p class="hint" style="padding:0 14px 12px">Typical quantities. Your installer confirms cable runs and string layout on site.</p></details>';
+    return '<div class="stats">' + t.map(function (x) { return '<div class="stat-tile"><span class="k">' + x[0] + '</span><span class="v">' + x[1] + '</span></div>'; }).join('') + '</div>';
   }
 
   function notesHtml(sys, res) {
@@ -352,26 +254,12 @@
 
   function howHtml(sys, res) {
     var L = res.load, s = [];
-    if (L.direct) s.push('You gave a load of ' + pw(L.runW) + (L.surgeExtraW ? ', and we allow ' + pw(L.peakW) + ' for the moment a motor starts' : ', with no motors to start') + '. In a day that is about ' + kwh(L.dailyWh / 1000) + (L.estimatedDaily ? ', our estimate from ' + A.directDailyHours + ' hours of that load a day.' : ', from your monthly bill.'));
-    else if (sys.goal !== 'pump') s.push('Your appliances add up to ' + pw(L.connectedW) + '. With ' + pct(L.simult) + ' running together that is ' + pw(L.runW) + ', and the biggest motor start takes it to ' + pw(L.peakW) + ' for a moment. In a day they use about ' + kwh(L.dailyWh / 1000) + '.');
-    if (sys.battery) {
-      s.push('The inverter must carry the running load with room to spare and survive the start. Where a surge rating is published we use it, otherwise the start has to fit inside the rating.');
-      var depthTxt = pct(sys.battery.model.dod || 0.9) + ' usable depth, plus 15% reserve';
-      if (sys.battery.builtIn) s.push('The cabinets hold ' + pw(L.backupW) + ' for ' + hrs(state.hours) + ', after ' + pct(A.invEff) + ' conversion efficiency and ' + depthTxt + '. Each cabinet has its own converter, so power and storage grow together.');
-      else s.push('The battery holds ' + pw(L.backupW) + ' for ' + hrs(state.hours) + ', after ' + pct(A.invEff) + ' inverter efficiency and ' + depthTxt + '. It sits on the inverter\'s own ' + sys.battery.busV + ' V and can deliver the running power.');
-      if (L.backupW < L.avgW - 1) s.push('A cut of ' + hrs(state.hours) + ' cannot use more electricity than your whole day does, ' + kwh(L.dailyWh / 1000) + '. So the battery is sized on that, which is ' + pw(L.backupW) + ' on average, not on ' + pw(L.avgW) + ' for every hour.');
-      else if (!L.direct && L.avgW < L.runW - 1) s.push('Fridges and ACs cycle on and off, so the average draw is ' + pw(L.avgW) + ' while ' + pw(L.runW) + ' is the most running together.');
-      if (sys.goal === 'biz') s.push('For a site we take ' + pct(A.bizAvgShare) + ' of the highest load as the average during a cut, and allow ' + pct(A.bizStartAllowance - 1) + ' on top for motors starting.');
-    }
-    if (sys.pv && (sys.goal === 'off' || (sys.goal === 'biz' && sys.bizMode === 'off'))) s.push('With no grid to fall back on, the panels are sized ' + pct(A.offGridPvMargin - 1) + ' above your daily use where the inverter takes them, for battery losses and a weaker day.');
-    if (sys.pv && sys.goal !== 'pump') s.push('Each kWp of panels makes about ' + nd(state.psh * A.perfRatio, 2) + ' kWh a day here, from ' + nd(state.psh, 1) + ' peak sun hours and a ' + pct(A.perfRatio) + ' performance ratio.');
-    s.push('We compare every EURONET combination that can do this job in ' + region().label + ' and rank them on how well they fit your load, battery life, availability and how few parts they need.');
+    s.push('Everything on your list adds up to ' + pw(L.runW) + '. The inverter is big enough to run it all at the same time' + (L.surgeExtraW ? ', with room for the extra pull when an AC, fridge or pump starts.' : '.'));
+    s.push('In a day your appliances use about ' + kwh(L.dailyWh / 1000) + '. Fridges and ACs switch on and off by themselves, so they use less than their watts times their hours.');
+    s.push('The battery is sized to keep you going for about ' + hrs(state.hours) + ' in a power cut, with some kept in reserve so the battery lasts longer.');
+    if (sys.pv) s.push('The panels are sized for the sun in ' + region().label + ' and make about ' + kwh(sys.pv.yieldKWh) + ' a day.');
+    s.push('We compared every EURONET system that can do this job and picked the best fit with the fewest parts.');
     return '<details class="how"><summary>Why we picked this system</summary><div class="how-body"><ol>' + s.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ol></div></details>';
-  }
-
-  function wiringHtml(sys, res) {
-    var d = diagram(sys, res);
-    return d ? '<details class="kit wiring"><summary>How the parts connect</summary>' + d + '</details>' : '';
   }
 
   // the next battery size up or down: move the backup hours until the best system holds more, or less, energy
@@ -400,33 +288,20 @@
     current = res;
     var r = region();
     if (!res.best) {
-      var why = res.expert ? 'This is bigger than we size online. Our engineers design systems like this from a site survey.' : (direct() ? 'Enter your load and the system appears here.' : 'Tap your appliances above and your system appears here.');
+      var why = res.expert ? 'This is bigger than we size online. Our engineers design systems like this from a site survey.' : 'Tap your appliances above and your system appears here.';
       host.innerHTML = '<div class="answer-card"><p class="headline">' + esc(why) + '</p><div class="answer-cta"><a class="btn btn-wa" target="_blank" rel="noopener" href="https://wa.me/' + r.wa + '?text=' + encodeURIComponent('Hello EURONET, I need help sizing a solar system. ' + shareUrl()) + '">Talk to an engineer on WhatsApp</a></div></div>';
       $('#jump-text').textContent = 'Your system';
       return;
     }
-    var opts = [res.best].concat(res.alternatives);
-    if (state.view >= opts.length) state.view = 0;
-    var sys = opts[state.view];
+    var sys = res.best;
     var wa = 'https://wa.me/' + r.wa + '?text=' + encodeURIComponent(message(sys, res));
     var mail = 'mailto:contact@euronet.co?subject=' + encodeURIComponent('Solar quote request') + '&body=' + encodeURIComponent(message(sys, res));
-
-    var alts = opts.map(function (o, i) {
-      if (i === state.view) return '';
-      var label = i === 0 ? 'Our best match' : ALT_NAMES[o.label] || 'Another option';
-      var desc = (o.inverter.units > 1 ? o.inverter.units + ' x ' : '') + o.inverter.item.name + (o.battery ? ' with ' + o.battery.units + ' x ' + o.battery.model.name : '') + (o.battery ? ', ' + hrs(o.battery.runtimeH) + ' backup' : '');
-      return '<div class="alt"><div class="ph"><img src="' + esc(o.inverter.item.img) + '" alt="" loading="lazy"></div><div><strong>' + esc(label) + '</strong><p>' + esc(desc) + '.' + (o.ready ? '' : ' Part to order.') + '</p>' +
-        '<button type="button" class="btn btn-small btn-ghost" data-view="' + i + '">Show this one</button></div></div>';
-    }).join('');
-
     host.innerHTML = '<div class="answer-card">' +
-      '<p class="answer-tag">' + (state.view === 0 ? 'Best match' : esc(ALT_NAMES[sys.label] || 'Option')) + '</p>' +
+      '<p class="answer-tag">Your best system</p>' +
       '<p class="headline">' + esc(headline(sys, res)) + '</p>' +
-      statsHtml(sys, res) + partsHtml(sys, res) + howHtml(sys, res) + notesHtml(sys, res) + kitHtml(sys) + wiringHtml(sys, res) +
-      '<div class="answer-cta"><a class="btn btn-wa" href="' + esc(wa) + '" target="_blank" rel="noopener">Get this quote on WhatsApp</a><a class="btn btn-ghost" href="' + esc(mail) + '">Email this system</a></div>' +
-      (alts ? '<div class="alts"><h3>Other options</h3>' + alts + '</div>' : '') +
-      '<div class="share-row"><button type="button" class="btn btn-small btn-ghost" id="copy-link">Copy a link to this</button><button type="button" class="btn btn-small btn-ghost" id="print">Print or save as PDF</button></div>' +
-      '<p class="fine">Indicative sizing for a quote. Shade, roof angle, cable runs and how you use your appliances change real output.</p>' +
+      statsHtml(sys, res) + partsHtml(sys, res) + howHtml(sys, res) + notesHtml(sys, res) +
+      '<div class="answer-cta"><a class="btn btn-wa" href="' + esc(wa) + '" target="_blank" rel="noopener">Get a quote on WhatsApp</a><a class="btn btn-ghost" href="' + esc(mail) + '">Email this system</a></div>' +
+      '<p class="fine">This is a guide for a quote. Our team confirms the final system for your home.</p>' +
       '</div>';
     countUp(host);
     $('#jump-text').textContent = short(sys.inverter.item.name) + (sys.battery ? ' + ' + kwh(sys.battery.totalKWh) : '') + (sys.pv ? ' + ' + sys.pv.count + ' panels' : '');
@@ -485,7 +360,7 @@
     else if (t.id === 'peak') { state.peakKW = clamp(+t.value || 0, 1, 5000); changed(); }
     else if (t.name === 'duration') {
       var du = byId(D.DURATIONS, t.value); state.duration = du.id; state.hours = du.hours; state.coverage = state.goal === 'grid' ? state.coverage : du.coverage; changed();
-    } else if (t.name === 'together') { state.simult = +t.value; changed(); }
+    }
     else if (t.id === 'region') { state.region = t.value; state.psh = region().psh; changed(); }
     else if (t.id === 'solar') { state.solar = t.checked; changed(); }
     else if (t.id === 'hours') { state.duration = 'custom'; $$('input[name="duration"]').forEach(function (r) { r.checked = false; }); changed(); }
@@ -536,21 +411,6 @@
     if (e.target.id === 'clear-all') { state.qty = {}; state.own = []; state.custom = {}; renderAppliances(); changed(); return; }
     var bat = e.target.closest('[data-bat]');
     if (bat && !bat.disabled) { stepBattery(+bat.dataset.bat); return; }
-    var v = e.target.closest('[data-view]');
-    if (v) { state.view = +v.dataset.view; renderAnswer(); $('#answer').scrollIntoView({ block: 'start' }); return; }
-    if (e.target.id === 'copy-link') {
-      var url = shareUrl(), btn = e.target;
-      var done = function () { btn.textContent = 'Link copied'; setTimeout(function () { btn.textContent = 'Copy a link to this'; }, 2000); };
-      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(url).then(done, function () { window.prompt('Copy this link', url); });
-      else window.prompt('Copy this link', url);
-    }
-    if (e.target.id === 'print') window.print();
-  });
-  var narrow = null;
-  window.addEventListener('resize', function () {
-    var now = $('#answer').clientWidth < 520;
-    if (narrow !== null && now !== narrow) renderAnswer();
-    narrow = now;
   });
   document.addEventListener('error', function (e) { if (e.target && e.target.tagName === 'IMG') e.target.style.visibility = 'hidden'; }, true);
 

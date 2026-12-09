@@ -33,7 +33,7 @@
     <section class="hero hero-tight">
       <div class="wrap">
         <h1>Solar calculator for <span class="hl">your home</span></h1>
-        <p class="lead">Pick your appliances and set the watts and hours. We size the inverter, battery and panels and show the best EURONET match.</p>
+        <p class="lead">Tap the appliances you have. We work out your load and show the best EURONET solar system for it.</p>
       </div>
     </section>
 
@@ -42,7 +42,7 @@
         <h2 id="h-ask" class="sr">Your needs</h2>
 
         <div class="q" id="q-home">
-          <h3 class="q-title"><span class="q-num">1</span>Your appliances</h3>
+          <h3 class="q-title"><span class="q-num">1</span>Pick your appliances</h3>
           <div id="load-appl">
             <div class="appl-top">
               <p class="hint">Tap an appliance to add one. Tap again for more.</p>
@@ -64,14 +64,14 @@
         </div>
 
         <div class="q">
-          <h3 class="q-title"><span class="q-num">2</span>Where, and for how long</h3>
+          <h3 class="q-title"><span class="q-num">2</span>Your country and backup time</h3>
           <div class="where">
             <div>
               <label class="label" for="region">Country</label>
               <select id="region"></select>
             </div>
             <div id="q-duration">
-              <p class="label" id="dur-label">In a power cut it should last</p>
+              <p class="label" id="dur-label">How long should it run in a power cut</p>
               <div class="chips chips-tight" id="durations" role="radiogroup" aria-labelledby="dur-label"></div>
             </div>
           </div>
@@ -79,30 +79,6 @@
             <input id="solar" type="checkbox" role="switch">
             <label for="solar">Add solar panels</label>
           </div>
-          <details class="more tune" id="tune">
-            <summary>Fine-tune the numbers</summary>
-            <div class="more-body">
-              <div class="grid-2 tune-numbers">
-                <div class="block" id="hours-block">
-                  <label class="label" for="hours">Hours the battery should carry your load</label>
-                  <div class="range-row"><input id="hours" type="range" min="1" max="24" step="1"><output id="hours-out" for="hours"></output></div>
-                </div>
-                <div class="block" id="coverage-block">
-                  <label class="label" for="coverage">Share of your daily use from solar</label>
-                  <div class="range-row"><input id="coverage" type="range" min="10" max="100" step="5"><output id="coverage-out" for="coverage"></output></div>
-                </div>
-                <div class="block" id="together-block">
-                  <p class="label" id="together-label">How much runs at the same time</p>
-                  <div class="radio-list" id="together" role="radiogroup" aria-labelledby="together-label"></div>
-                </div>
-                <div class="block">
-                  <label class="label" for="psh">Peak sun hours a day</label>
-                  <input id="psh" type="number" min="3" max="7.5" step="0.1" inputmode="decimal">
-                  <p class="hint">A planning average for tilted panels. It resets when you change the country.</p>
-                </div>
-              </div>
-            </div>
-          </details>
         </div>
       </section>
 

@@ -143,3 +143,6 @@ body.at-answer .jump { transform: translateY(110%); }
 .bat-adj button { width: 40px; height: 40px; border: 0; border-radius: 9px; background: var(--indigo-50); color: var(--indigo); font-size: 20px; line-height: 1; padding: 0; }
 .bat-adj button:hover:not(:disabled) { background: var(--indigo); color: #fff; }
 .bat-adj button:disabled { opacity: .35; cursor: not-allowed; }
+
+/* two figures under the list */
+.lm-figs { grid-template-columns: repeat(2, 1fr); max-width: 420px; }
