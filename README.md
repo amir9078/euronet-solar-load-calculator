@@ -22,7 +22,7 @@ For the chosen country it builds every inverter, battery and panel combination t
 
 ## Load entry
 
-For the three home goals the customer types the load they want to run at one time, in watts. Monthly kWh from the bill is optional. "I don't know my power" hides those fields and shows the home types and the full equipment list in the same place, with a live figure for running load, motor start and kWh a day.
+For the three home goals the customer types the load they want to run at one time, in watts. Monthly kWh from the bill is optional. "Pick my appliances" swaps those fields for a grid of appliance tiles: a tap adds one, the corner shows the count. The picked appliances list below the tiles lets the customer change the watts and the hours a day of each one. Both ways show running load, motor start and kWh a day live. The page is one column (three step cards, then the system); its layout is in `css/finder.css`, on top of the shared `css/style.css`.
 
 ## The sums
 

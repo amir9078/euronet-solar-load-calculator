@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Solar System Finder | EURONET</title>
+  <title>Solar Calculator | EURONET</title>
   <meta name="description" content="Tell us what you need and get the best EURONET solar system from what is in stock, with the inverter, batteries, panels and fitting kit.">
   <meta name="robots" content="noindex, nofollow">
   <meta name="theme-color" content="#2E3091">
@@ -12,6 +12,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700&display=swap">
   <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/finder.css">
 </head>
 <body>
   <a class="skip" href="#ask">Skip to the questions</a>
@@ -31,14 +32,8 @@
   <main id="main">
     <section class="hero hero-tight">
       <div class="wrap">
-        <p class="eyebrow">Solar system finder</p>
-        <h1>The right solar system, from what we have <span class="hl">in stock</span></h1>
-        <p class="lead">Answer three quick questions. We match your need to EURONET products sitting in our warehouse today and show one best system, ready to quote.</p>
-        <ul class="facts">
-          <li>Checked against live warehouse stock</li>
-          <li>Inverter, battery and panels matched</li>
-          <li>Quote on WhatsApp in one tap</li>
-        </ul>
+        <h1>Solar calculator, from what we have <span class="hl">in stock</span></h1>
+        <p class="lead">Enter your load or pick your appliances. We size the inverter, battery and panels from EURONET stock in your country.</p>
       </div>
     </section>
 
@@ -52,23 +47,22 @@
         </div>
 
         <div class="q" id="q-home">
-          <h3 class="q-title"><span class="q-num">2</span>How much power do you use</h3>
-          <div class="chips" role="radiogroup" aria-label="How to give your load">
-            <label class="chip"><input type="radio" name="loadmode" value="direct"><span class="chip-body"><span class="chip-title">I know my power</span><span class="chip-hint">Enter the watts or units</span></span></label>
-            <label class="chip"><input type="radio" name="loadmode" value="appliances"><span class="chip-body"><span class="chip-title">I don't know my power</span><span class="chip-hint">Pick your equipment instead</span></span></label>
+          <h3 class="q-title"><span class="q-num">2</span>Your load</h3>
+          <div class="tabs" role="radiogroup" aria-label="How to give your load">
+            <label class="tab"><input type="radio" name="loadmode" value="direct"><span>I know my watts</span></label>
+            <label class="tab"><input type="radio" name="loadmode" value="appliances"><span>Pick my appliances</span></label>
           </div>
           <div id="load-direct">
-            <div class="grid-2 q-sub">
+            <div class="load-fields">
               <div>
-                <label class="label" for="loadw">Load to run at one time, watts</label>
+                <label class="label" for="loadw">Load running at one time</label>
                 <div class="field"><input id="loadw" type="number" min="50" step="50" inputmode="numeric"><span class="unit" aria-hidden="true">W</span></div>
                 <div class="quick" id="quick" role="group" aria-label="Common loads"></div>
-                <p class="hint">Everything you want on together. 1 kW is 1,000 W.</p>
               </div>
               <div>
-                <label class="label" for="homekwh">Electricity used a month, kWh</label>
+                <label class="label" for="homekwh">Units used a month</label>
                 <div class="field"><input id="homekwh" type="number" min="0" step="10" inputmode="numeric" placeholder="Optional"><span class="unit" aria-hidden="true">kWh</span></div>
-                <p class="hint">The units on your bill. Leave it empty and we estimate it.</p>
+                <p class="hint">From your bill. Leave it empty and we estimate it.</p>
               </div>
             </div>
             <div class="switch-row">
@@ -78,25 +72,22 @@
             <div class="load-meter" id="load-meter"></div>
           </div>
           <div id="load-appl" hidden>
-            <p class="label q-sub" id="preset-label">Start from a home like yours</p>
-            <div class="chips" id="presets" role="radiogroup" aria-labelledby="preset-label"></div>
-            <div class="load-meter" id="appl-meter"></div>
-            <p class="label q-sub">Then set how many of each you have</p>
-            <div id="pick-appliances">
-              <div class="toolbar">
-                <div class="seg" role="group" aria-label="Show appliances" id="filter">
-                  <button type="button" aria-pressed="true" data-filter="all">All</button>
-                  <button type="button" aria-pressed="false" data-filter="everyday">Everyday</button>
-                  <button type="button" aria-pressed="false" data-filter="heavy">Heavy</button>
-                </div>
-                <label class="search">
-                  <span class="sr">Search appliances</span>
-                  <input id="search" type="search" placeholder="Search appliances" autocomplete="off">
-                </label>
+            <div class="appl-top">
+              <div>
+                <p class="label" id="preset-label">Quick start</p>
+                <div class="chips chips-tight" id="presets" role="radiogroup" aria-labelledby="preset-label"></div>
               </div>
-              <div id="appliances" class="appliances"></div>
-              <p id="no-match" class="empty" hidden>Nothing matches that search. Try a shorter word.</p>
+              <label class="search">
+                <span class="sr">Search appliances</span>
+                <input id="search" type="search" placeholder="Search appliances" autocomplete="off">
+              </label>
             </div>
+            <p class="hint">Tap an appliance to add one. Tap again for more.</p>
+            <div id="appliances" class="tiles"></div>
+            <p id="no-match" class="empty" hidden>Nothing matches that search. Try a shorter word.</p>
+            <button type="button" class="btn btn-small btn-ghost" id="show-all"></button>
+            <div id="mylist"></div>
+            <div class="load-meter" id="appl-meter"></div>
           </div>
         </div>
 
@@ -129,7 +120,7 @@
 
         <div class="q" id="q-biz" hidden>
           <h3 class="q-title"><span class="q-num">2</span>Tell us about the site</h3>
-          <div class="grid-2">
+          <div class="load-fields">
             <div>
               <label class="label" for="monthly">Electricity used a month, kWh</label>
               <input id="monthly" type="number" min="100" step="100" inputmode="numeric">
@@ -150,43 +141,46 @@
         </div>
 
         <div class="q">
-          <h3 class="q-title"><span class="q-num">3</span>Where are you</h3>
-          <label class="sr" for="region">Country</label>
-          <select id="region"></select>
-          <div id="q-duration">
-            <p class="label q-sub" id="dur-label">When the power goes, it should last</p>
-            <div class="chips" id="durations" role="radiogroup" aria-labelledby="dur-label"></div>
+          <h3 class="q-title"><span class="q-num">3</span>Where, and for how long</h3>
+          <div class="where">
+            <div>
+              <label class="label" for="region">Country</label>
+              <select id="region"></select>
+            </div>
+            <div id="q-duration">
+              <p class="label" id="dur-label">In a power cut it should last</p>
+              <div class="chips chips-tight" id="durations" role="radiogroup" aria-labelledby="dur-label"></div>
+            </div>
           </div>
           <div class="switch-row" id="solar-row">
             <input id="solar" type="checkbox" role="switch">
             <label for="solar">Add solar panels</label>
           </div>
-        </div>
-
-        <details class="more tune" id="tune">
-          <summary>Fine-tune the numbers</summary>
-          <div class="more-body">
-            <div class="grid-2 tune-numbers">
-              <div class="block" id="hours-block">
-                <label class="label" for="hours">Hours the battery should carry your load</label>
-                <div class="range-row"><input id="hours" type="range" min="1" max="24" step="1"><output id="hours-out" for="hours"></output></div>
-              </div>
-              <div class="block" id="coverage-block">
-                <label class="label" for="coverage">Share of your daily use from solar</label>
-                <div class="range-row"><input id="coverage" type="range" min="10" max="100" step="5"><output id="coverage-out" for="coverage"></output></div>
-              </div>
-              <div class="block" id="together-block">
-                <p class="label" id="together-label">How much runs at the same time</p>
-                <div class="radio-list" id="together" role="radiogroup" aria-labelledby="together-label"></div>
-              </div>
-              <div class="block">
-                <label class="label" for="psh">Peak sun hours a day</label>
-                <input id="psh" type="number" min="3" max="7.5" step="0.1" inputmode="decimal">
-                <p class="hint">A planning average for tilted panels. It resets when you change the country.</p>
+          <details class="more tune" id="tune">
+            <summary>Fine-tune the numbers</summary>
+            <div class="more-body">
+              <div class="grid-2 tune-numbers">
+                <div class="block" id="hours-block">
+                  <label class="label" for="hours">Hours the battery should carry your load</label>
+                  <div class="range-row"><input id="hours" type="range" min="1" max="24" step="1"><output id="hours-out" for="hours"></output></div>
+                </div>
+                <div class="block" id="coverage-block">
+                  <label class="label" for="coverage">Share of your daily use from solar</label>
+                  <div class="range-row"><input id="coverage" type="range" min="10" max="100" step="5"><output id="coverage-out" for="coverage"></output></div>
+                </div>
+                <div class="block" id="together-block">
+                  <p class="label" id="together-label">How much runs at the same time</p>
+                  <div class="radio-list" id="together" role="radiogroup" aria-labelledby="together-label"></div>
+                </div>
+                <div class="block">
+                  <label class="label" for="psh">Peak sun hours a day</label>
+                  <input id="psh" type="number" min="3" max="7.5" step="0.1" inputmode="decimal">
+                  <p class="hint">A planning average for tilted panels. It resets when you change the country.</p>
+                </div>
               </div>
             </div>
-          </div>
-        </details>
+          </details>
+        </div>
       </section>
 
       <section id="answer" class="answer" aria-labelledby="h-answer" aria-live="polite" tabindex="-1">

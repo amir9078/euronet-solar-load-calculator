@@ -25,10 +25,10 @@
   /* ---------- state ---------- */
   function defaults() {
     return { goal: 'backup', loadMode: 'direct', loadW: 2000, homeKWh: 0, motors: true, preset: 'p2', qty: clone(byId(D.PRESETS, 'p2').qty), region: 'ae', duration: 'short', hours: 3,
-      solar: true, coverage: 0.4, psh: 5.5, simult: 0.8, pumpHp: 3, pumpType: 'ac', depthM: 40, outletIn: 3, monthlyKWh: 25000, peakKW: 80, bizMode: 'hybrid', view: 0, filter: 'all', search: '' };
+      solar: true, coverage: 0.4, psh: 5.5, simult: 0.8, pumpHp: 3, pumpType: 'ac', depthM: 40, outletIn: 3, monthlyKWh: 25000, peakKW: 80, bizMode: 'hybrid', custom: {}, view: 0, all: false, search: '' };
   }
   var state = defaults();
-  var KEEP = ['goal', 'loadMode', 'loadW', 'homeKWh', 'motors', 'preset', 'qty', 'region', 'duration', 'hours', 'solar', 'coverage', 'psh', 'simult', 'pumpHp', 'pumpType', 'depthM', 'outletIn', 'monthlyKWh', 'peakKW', 'bizMode'];
+  var KEEP = ['goal', 'loadMode', 'loadW', 'homeKWh', 'motors', 'preset', 'qty', 'region', 'duration', 'hours', 'solar', 'coverage', 'psh', 'simult', 'pumpHp', 'pumpType', 'depthM', 'outletIn', 'monthlyKWh', 'peakKW', 'bizMode', 'custom'];
 
   function sanitize(src) {
     var s = defaults();
@@ -42,6 +42,15 @@
     if (src.qty && typeof src.qty === 'object') {
       s.qty = {};
       D.APPLIANCES.forEach(function (a) { var n = Math.floor(Number(src.qty[a.id])); if (n > 0) s.qty[a.id] = Math.min(n, MAXQ); });
+    }
+    if (src.custom && typeof src.custom === 'object') {
+      D.APPLIANCES.forEach(function (a) {
+        var c = src.custom[a.id]; if (!c || typeof c !== 'object') return;
+        var o = {};
+        if (+c.w > 0) o.w = clamp(Math.round(+c.w), 1, 20000);
+        if (+c.hrs > 0) o.hrs = clamp(Math.round(+c.hrs * 10) / 10, 0.1, 24);
+        if (o.w || o.hrs) s.custom[a.id] = o;
+      });
     }
     s.preset = src.preset === 'custom' || byId(D.PRESETS, src.preset) ? src.preset : 'custom';
     if (byId(D.REGIONS, src.region)) s.region = src.region;
@@ -72,6 +81,11 @@
     try { var b = str.replace(/-/g, '+').replace(/_/g, '/'); while (b.length % 4) b += '='; return sanitize(JSON.parse(atob(b))); } catch (e) { return null; }
   }
 
+  // the appliance list with the watts and hours the customer changed
+  function AD() {
+    if (!Object.keys(state.custom).length) return D;
+    return Object.assign({}, D, { APPLIANCES: D.APPLIANCES.map(function (a) { return state.custom[a.id] ? Object.assign({}, a, state.custom[a.id]) : a; }) });
+  }
   function region() { return byId(D.REGIONS, state.region); }
   function pump() { return D.PUMPS.filter(function (p) { return p.hp === state.pumpHp; })[0]; }
   function goal() { return byId(D.GOALS, state.goal); }
@@ -85,7 +99,7 @@
       goal: state.goal, region: region().stock, backupHours: state.hours, solar: state.goal === 'off' ? true : state.solar,
       coverage: state.coverage, psh: state.psh, simult: state.simult, pumpKw: pump().kw, pumpType: state.pumpType, depthM: state.depthM, outletIn: state.outletIn,
       monthlyKWh: state.monthlyKWh, peakKW: state.peakKW, bizMode: state.bizMode
-    }, D, STOCK);
+    }, AD(), STOCK);
   }
 
   /* ---------- questions ---------- */
@@ -104,7 +118,7 @@
     }).join('');
     $('#presets').innerHTML = D.PRESETS.map(function (p) {
       return '<label class="chip"><input type="radio" name="preset" value="' + p.id + '"' + (state.preset === p.id ? ' checked' : '') + '>' +
-        '<span class="chip-body"><span class="chip-title">' + esc(p.label) + '</span><span class="chip-hint">' + esc(p.hint) + '</span></span></label>';
+        '<span class="chip-body" title="' + esc(p.hint) + '"><span class="chip-title">' + esc(p.label) + '</span></span></label>';
     }).join('');
     $('#pumps').innerHTML = D.PUMPS.map(function (p) {
       return '<label class="chip"><input type="radio" name="pump" value="' + p.hp + '"' + (state.pumpHp === p.hp ? ' checked' : '') + '>' +
@@ -124,10 +138,10 @@
     syncControls();
   }
 
-  // running load against motor start, on a scale that grows with the load so it reads from a few lights to a villa
+  // the three figures everything is sized on, with running load against motor start on a bar
   function meter(L, note) {
     var top = [1500, 3000, 6000, 12000, 25000, 50000, 200000].filter(function (x) { return x >= L.peakW; })[0] || 200000;
-    return '<div class="lm-row"><span>Running <b>' + pw(L.runW) + '</b></span><span>' + (L.surgeExtraW ? 'Motor start ' + pw(L.peakW) : 'No motor start') + '</span></div>' +
+    return '<div class="lm-figs"><div><span>Running load</span><b>' + pw(L.runW) + '</b></div><div><span>Motor start</span><b>' + (L.surgeExtraW ? pw(L.peakW) : 'None') + '</b></div><div><span>Used a day</span><b>' + kwh(L.dailyWh / 1000) + '</b></div></div>' +
       '<div class="lm-track"><i class="lm-peak" style="width:' + Math.min(100, L.peakW / top * 100) + '%"></i><i class="lm-run" style="width:' + Math.min(100, L.runW / top * 100) + '%"></i></div>' +
       '<p class="hint">' + esc(note) + '</p>';
   }
@@ -160,12 +174,12 @@
     $('#hours').value = state.hours; $('#hours-out').textContent = state.hours + ' h';
     $('#coverage').value = Math.round(state.coverage * 100); $('#coverage-out').textContent = Math.round(state.coverage * 100) + '%';
     $('#psh').value = nd(state.psh, 1);
-    var L = E.computeLoad(state.qty, D, state.simult);
+    var L = E.computeLoad(state.qty, AD(), state.simult);
     var DL = homeLoad();
     $$('#quick button').forEach(function (b) { b.setAttribute('aria-pressed', String(+b.dataset.loadw === state.loadW)); });
-    $('#load-meter').innerHTML = meter(DL, state.loadW > A.maxConnectedW ? 'For a load this size choose Business, factory or project above.' : 'About ' + nd(DL.dailyWh / 1000, 1) + ' kWh a day' + (DL.estimatedDaily ? ', our estimate. Add your monthly units for a closer figure.' : ', from your bill.'));
-    $('#appl-meter').innerHTML = meter(L, !L.count ? 'Nothing picked yet. Add your equipment below.' : L.connectedW > A.maxConnectedW ? 'For a load this size choose Business, factory or project above.'
-      : L.count + ' items, ' + pw(L.connectedW) + ' if all were on at once. About ' + nd(L.dailyWh / 1000, 1) + ' kWh a day.' + (L.surgeFrom && L.surgeExtraW ? ' Biggest motor start: ' + L.surgeFrom.name + '.' : ''));
+    $('#load-meter').innerHTML = meter(DL, state.loadW > A.maxConnectedW ? 'For a load this size choose Business, factory or project above.' : DL.estimatedDaily ? 'The daily figure is our estimate. Add your monthly units for a closer one.' : 'The daily figure comes from your bill.');
+    $('#appl-meter').innerHTML = meter(L, !L.count ? 'Nothing picked yet. Tap your appliances above.' : L.connectedW > A.maxConnectedW ? 'For a load this size choose Business, factory or project above.'
+      : L.count + ' items, ' + pw(L.connectedW) + ' if all were on at once.' + (L.surgeFrom && L.surgeExtraW ? ' Biggest motor start: ' + L.surgeFrom.name + '.' : ''));
   }
 
   /* ---------- appliance list (fine-tune) ---------- */
@@ -177,38 +191,53 @@
     }
     return 'custom';
   }
+  var POPULAR = ['led9', 'fan', 'ac1', 'ac15', 'fridge', 'freezer', 'tv', 'router', 'laptop', 'wm', 'micro', 'pump05'];
+  var CAT_ICONS = {
+    lights: '<path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-4 10.5c.7.7 1 1.5 1 2.5h6c0-1 .3-1.8 1-2.5A6 6 0 0 0 12 3z"/>',
+    cooling: '<path d="M12 3v18M4.2 7.5l15.6 9M19.8 7.5l-15.6 9"/><path d="M9.5 4.5L12 7l2.5-2.5M9.5 19.5L12 17l2.5 2.5"/>',
+    kitchen: '<rect x="6" y="3" width="12" height="18" rx="2"/><path d="M6 10h12M9 6.5v1.5M9 13v3"/>',
+    home: '<rect x="5" y="3" width="14" height="18" rx="2"/><circle cx="12" cy="13.5" r="4"/><path d="M8 6.5h2"/>',
+    it: '<rect x="3" y="4.5" width="18" height="12" rx="2"/><path d="M8.5 20h7M12 16.5V20"/>',
+    motors: '<path d="M12 3s5.5 6.2 5.5 10.5a5.5 5.5 0 0 1-11 0C6.5 9.2 12 3 12 3z"/>',
+    shop: '<path d="M4 9.5l1.5-5h13l1.5 5"/><path d="M5 9.5V20h14V9.5"/><path d="M4 9.5h16M10 20v-5.5h4V20"/>'
+  };
   function matches(a) {
-    if (state.filter === 'heavy' && !a.heavy) return false;
-    if (state.filter === 'everyday' && a.heavy) return false;
     var q = state.search.trim().toLowerCase();
-    return !q || (a.name + ' ' + a.note + ' ' + a.kw).toLowerCase().indexOf(q) > -1;
+    if (q) return (a.name + ' ' + a.note + ' ' + a.kw).toLowerCase().indexOf(q) > -1;
+    return state.all || state.qty[a.id] > 0 || POPULAR.indexOf(a.id) > -1;
   }
   function renderAppliances() {
-    var html = '', any = false;
-    D.CATEGORIES.forEach(function (c) {
-      var items = D.APPLIANCES.filter(function (a) { return a.cat === c.id && matches(a); });
-      if (!items.length) return;
-      any = true;
-      html += '<section class="group"><h3>' + esc(c.label) + '</h3><ul class="rows">' + items.map(function (a) {
-        var n = state.qty[a.id] || 0;
-        return '<li class="row' + (n ? ' on' : '') + '" data-row="' + a.id + '"><div><span class="nm">' + esc(a.name) + '</span><span class="meta">' + n0(a.w) + ' W</span></div>' +
-          '<div class="qty"><button type="button" data-act="dec" data-id="' + a.id + '" aria-label="Fewer ' + esc(a.name) + '"' + (n ? '' : ' disabled') + '>&minus;</button>' +
-          '<span class="n" data-n="' + a.id + '">' + n + '</span><button type="button" data-act="inc" data-id="' + a.id + '" aria-label="More ' + esc(a.name) + '"' + (n >= MAXQ ? ' disabled' : '') + '>+</button></div></li>';
-      }).join('') + '</ul></section>';
-    });
-    $('#appliances').innerHTML = html;
-    $('#no-match').hidden = any;
+    var focus = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset : {};
+    var list = AD().APPLIANCES, items = list.filter(matches);
+    $('#appliances').innerHTML = items.map(function (a) {
+      var n = state.qty[a.id] || 0;
+      return '<div class="tile' + (n ? ' on' : '') + '"><button type="button" class="tile-add" data-add="' + a.id + '" aria-label="Add ' + esc(a.name) + (n ? ', ' + n + ' added' : '') + '"' + (n >= MAXQ ? ' disabled' : '') + '>' +
+        '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + CAT_ICONS[a.cat] + '</svg>' +
+        '<span class="tile-name">' + esc(a.name) + '</span><span class="tile-w">' + n0(a.w) + ' W</span></button>' +
+        (n ? '<span class="tile-n" aria-hidden="true">' + n + '</span><button type="button" class="tile-less" data-less="' + a.id + '" aria-label="One fewer ' + esc(a.name) + '">&minus;</button>' : '') + '</div>';
+    }).join('');
+    $('#no-match').hidden = items.length > 0;
+    var more = $('#show-all');
+    more.hidden = !!state.search.trim();
+    more.textContent = state.all ? 'Show the common ones only' : 'Show all ' + list.length + ' appliances';
+    var mine = list.filter(function (a) { return state.qty[a.id] > 0; });
+    $('#mylist').innerHTML = !mine.length ? '' : '<div class="mylist"><div class="ml-head"><span>Your appliances</span><span>How many</span><span>Watts each</span><span>Hours a day</span><span></span></div>' + mine.map(function (a) {
+      var n = state.qty[a.id];
+      return '<div class="ml-row"><span class="ml-name">' + esc(a.name) + '</span>' +
+        '<div class="qty"><button type="button" data-act="dec" data-id="' + a.id + '" aria-label="Fewer ' + esc(a.name) + '">&minus;</button><span class="n">' + n + '</span><button type="button" data-act="inc" data-id="' + a.id + '" aria-label="More ' + esc(a.name) + '"' + (n >= MAXQ ? ' disabled' : '') + '>+</button></div>' +
+        '<label class="ml-f"><span>Watts each</span><input type="number" min="1" max="20000" step="1" inputmode="numeric" data-cw="' + a.id + '" value="' + a.w + '"></label>' +
+        '<label class="ml-f"><span>Hours a day</span><input type="number" min="0.1" max="24" step="0.5" inputmode="decimal" data-ch="' + a.id + '" value="' + a.hrs + '"></label>' +
+        '<button type="button" class="ml-x" data-rm="' + a.id + '" aria-label="Remove ' + esc(a.name) + '">&times;</button></div>';
+    }).join('') + '</div>';
+    // put the keyboard back where it was after the redraw
+    var sel = focus.add ? '[data-add="' + focus.add + '"]' : focus.less ? '[data-less="' + focus.less + '"], [data-add="' + focus.less + '"]' : focus.act ? '[data-act="' + focus.act + '"][data-id="' + focus.id + '"]' : null;
+    var back = sel && $(sel);
+    if (back && !back.disabled) back.focus();
   }
   function setQty(id, n) {
     n = clamp(n, 0, MAXQ);
     if (n) state.qty[id] = n; else delete state.qty[id];
-    var row = $('[data-row="' + id + '"]');
-    if (row) {
-      row.classList.toggle('on', n > 0);
-      $('[data-n="' + id + '"]', row).textContent = n;
-      $('[data-act="dec"]', row).disabled = n === 0;
-      $('[data-act="inc"]', row).disabled = n >= MAXQ;
-    }
+    renderAppliances();
     var m = matchPreset();
     if (m !== state.preset) { state.preset = m; $$('input[name="preset"]').forEach(function (r) { r.checked = r.value === m; }); }
     changed();
@@ -348,7 +377,8 @@
   }
 
   function statsHtml(sys, res) {
-    var t = [];
+    var t = [], L = res.load;
+    if (sys.goal !== 'pump' && sys.goal !== 'biz') { t.push(['Your load', pw(L.runW)]); t.push(['Used a day', kwh(L.dailyWh / 1000)]); }
     if (sys.battery) t.push(['Backup', hrs(sys.battery.runtimeH)]);
     if (sys.pv) t.push(['Solar a day', kwh(sys.pv.yieldKWh)]);
     if (sys.goal !== 'pump' && sys.goal !== 'grid' && sys.loadPct) t.push(['Inverter load', pct(sys.loadPct)]);
@@ -356,7 +386,7 @@
     if (sys.goal === 'grid') { t.push(['Share of use', pct(sys.pv.coverage)]); t.push(['A month', kwh(sys.pv.monthlyKWh)]); }
     if (sys.dcPump) { t.push(sys.inverter.item.type === 'sub' ? ['Max head', sys.inverter.item.head + ' m'] : ['Outlet', sys.inverter.item.outlet + ' inch']); t.push(['Power', 'Solar direct']); }
     else if (sys.goal === 'pump') { t.push(['Drive size', pw(sys.inverter.item.ratedW)]); t.push(['Roof or ground', n0(sys.pv.areaM2) + ' m²']); }
-    return '<div class="stats">' + t.slice(0, 3).map(function (x) { return '<div class="stat-tile"><span class="k">' + x[0] + '</span><span class="v">' + x[1] + '</span></div>'; }).join('') + '</div>';
+    return '<div class="stats">' + t.slice(0, 4).map(function (x) { return '<div class="stat-tile"><span class="k">' + x[0] + '</span><span class="v">' + x[1] + '</span></div>'; }).join('') + '</div>';
   }
 
   function kitHtml(sys) {
@@ -433,6 +463,11 @@
     return d ? d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : 'recently';
   }
 
+  function wiringHtml(sys, res) {
+    var d = diagram(sys, res);
+    return d ? '<details class="kit wiring"><summary>How the parts connect</summary>' + d + '</details>' : '';
+  }
+
   var current = null;
   function renderAnswer() {
     var host = $('#answer-body');
@@ -466,7 +501,7 @@
       '<span class="stockline' + stockCls + '"><i></i>' + esc(stockTxt) + '</span>' +
       '<p class="answer-tag">' + (state.view === 0 ? 'Best match' : esc(ALT_NAMES[sys.label] || 'Option')) + '</p>' +
       '<p class="headline">' + esc(headline(sys, res)) + '</p>' +
-      diagram(sys, res) + statsHtml(sys, res) + partsHtml(sys) + kitHtml(sys) + notesHtml(sys, res) +
+      statsHtml(sys, res) + partsHtml(sys) + notesHtml(sys, res) + kitHtml(sys) + wiringHtml(sys, res) +
       '<div class="answer-cta"><a class="btn btn-wa" href="' + esc(wa) + '" target="_blank" rel="noopener">Get this quote on WhatsApp</a><a class="btn btn-ghost" href="' + esc(mail) + '">Email this system</a></div>' +
       (alts ? '<div class="alts"><h3>Other ways from stock</h3>' + alts + '</div>' : '') +
       howHtml(sys, res) +
@@ -535,6 +570,13 @@
     else if (t.id === 'solar') { state.solar = t.checked; changed(); }
     else if (t.id === 'hours') { state.duration = 'custom'; $$('input[name="duration"]').forEach(function (r) { r.checked = false; }); changed(); }
     else if (t.id === 'coverage') changed();
+    else if (t.dataset.cw || t.dataset.ch) {
+      var cid = t.dataset.cw || t.dataset.ch, base = byId(D.APPLIANCES, cid), c = Object.assign({}, state.custom[cid]);
+      if (t.dataset.cw) { var w = clamp(Math.round(+t.value || 0), 1, 20000); if (+t.value > 0 && w !== base.w) c.w = w; else delete c.w; }
+      else { var h = clamp(Math.round((+t.value || 0) * 10) / 10, 0.1, 24); if (+t.value > 0 && h !== base.hrs) c.hrs = h; else delete c.hrs; }
+      if (c.w || c.hrs) state.custom[cid] = c; else delete state.custom[cid];
+      renderAppliances(); changed();
+    }
     else if (t.id === 'psh') { var v = +t.value; state.psh = isFinite(v) && v > 0 ? clamp(v, 3, 7.5) : region().psh; changed(); }
   });
   document.addEventListener('input', function (e) {
@@ -548,8 +590,13 @@
     if (act && !act.disabled) { var id = act.dataset.id; setQty(id, (state.qty[id] || 0) + (act.dataset.act === 'inc' ? 1 : -1)); return; }
     var qk = e.target.closest('[data-loadw]');
     if (qk) { state.loadW = +qk.dataset.loadw; changed(); return; }
-    var f = e.target.closest('[data-filter]');
-    if (f) { state.filter = f.dataset.filter; $$('#filter button').forEach(function (b) { b.setAttribute('aria-pressed', String(b === f)); }); renderAppliances(); return; }
+    var add = e.target.closest('[data-add]');
+    if (add && !add.disabled) { setQty(add.dataset.add, (state.qty[add.dataset.add] || 0) + 1); return; }
+    var less = e.target.closest('[data-less]');
+    if (less) { setQty(less.dataset.less, (state.qty[less.dataset.less] || 0) - 1); return; }
+    var rm = e.target.closest('[data-rm]');
+    if (rm) { setQty(rm.dataset.rm, 0); return; }
+    if (e.target.id === 'show-all') { state.all = !state.all; renderAppliances(); return; }
     var v = e.target.closest('[data-view]');
     if (v) { state.view = +v.dataset.view; renderAnswer(); $('#answer').scrollIntoView({ block: 'start' }); return; }
     if (e.target.id === 'copy-link') {
@@ -571,8 +618,10 @@
   /* ---------- start ---------- */
   var m = /[#&]s=([^&]+)/.exec(location.hash);
   var saved = (m && decodeShare(m[1])) || restore();
-  if (saved) { state = saved; state.filter = 'all'; state.search = ''; state.view = 0; }
+  if (saved) { state = saved; state.all = false; state.search = ''; state.view = 0; }
   renderQuestions();
+  // the shortcut bar steps aside once the system is on screen
+  if (window.IntersectionObserver) new IntersectionObserver(function (en) { document.body.classList.toggle('at-answer', en[0].isIntersecting); }, { rootMargin: '0px 0px -30% 0px' }).observe($('#answer'));
   fetch('data/stock.json', { cache: 'no-cache' }).then(function (r) { return r.json(); }).then(function (s) { STOCK = s; renderAnswer(); }).catch(function () {
     STOCK = { items: {} };
     renderAnswer();
