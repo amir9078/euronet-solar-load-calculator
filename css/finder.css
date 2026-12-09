@@ -146,3 +146,9 @@ body.at-answer .jump { transform: translateY(110%); }
 
 /* two figures under the list */
 .lm-figs { grid-template-columns: repeat(2, 1fr); max-width: 420px; }
+
+/* backup time with minus and plus, like a dial on the result */
+.where { grid-template-columns: minmax(0, 360px); }
+.stat-tile .bat-adj { margin-top: 8px; gap: 6px; padding: 3px; }
+.stat-tile .bat-adj span { font-size: 12px; padding: 0 2px; }
+.stat-tile .bat-adj button { width: 34px; height: 34px; }

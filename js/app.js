@@ -25,8 +25,8 @@
 
   /* ---------- state ---------- */
   function defaults() {
-    return { goal: 'backup', loadMode: 'appliances', loadW: 2000, homeKWh: 0, motors: true, preset: 'custom', qty: {}, region: 'ae', duration: 'short', hours: 3,
-      solar: true, coverage: 0.4, psh: 5.5, simult: 1, pumpHp: 3, pumpType: 'ac', depthM: 40, outletIn: 3, monthlyKWh: 25000, peakKW: 80, bizMode: 'hybrid', custom: {}, own: [], view: 0, all: false, search: '' };
+    return { goal: 'backup', loadMode: 'appliances', loadW: 2000, homeKWh: 0, motors: true, preset: 'custom', qty: {}, region: 'ae', duration: 'custom', hours: 4,
+      solar: true, coverage: 0.7, psh: 5.5, simult: 1, pumpHp: 3, pumpType: 'ac', depthM: 40, outletIn: 3, monthlyKWh: 25000, peakKW: 80, bizMode: 'hybrid', custom: {}, own: [], view: 0, all: false, search: '' };
   }
   var state = defaults();
   var KEEP = ['goal', 'loadMode', 'loadW', 'homeKWh', 'motors', 'preset', 'qty', 'region', 'duration', 'hours', 'solar', 'coverage', 'psh', 'simult', 'pumpHp', 'pumpType', 'depthM', 'outletIn', 'monthlyKWh', 'peakKW', 'bizMode', 'custom', 'own'];
@@ -105,10 +105,6 @@
   /* ---------- questions ---------- */
   function renderQuestions() {
     $('#region').innerHTML = D.REGIONS.map(function (r) { return '<option value="' + r.id + '"' + (r.id === state.region ? ' selected' : '') + '>' + esc(r.label) + '</option>'; }).join('');
-    $('#durations').innerHTML = D.DURATIONS.map(function (d) {
-      return '<label class="chip"><input type="radio" name="duration" value="' + d.id + '"' + (state.duration === d.id ? ' checked' : '') + '>' +
-        '<span class="chip-body"><span class="chip-title">' + esc(d.label) + '</span><span class="chip-hint">' + d.hours + ' hours</span></span></label>';
-    }).join('');
     renderAppliances();
     syncControls();
   }
@@ -205,8 +201,7 @@
     if (sys.battery && !sys.battery.builtIn) {
       var b = sys.battery;
       html += partRow('Battery', b.model, '<b>' + b.units + ' &times;</b> ' + (b.units > 1 ? 'batteries' : 'battery') + ' &middot; ' + kwh(b.totalKWh) + ' in total', b.units, b.short,
-        'It keeps your home running for about ' + hrs(b.runtimeH) + ' in a power cut.' + (b.model.chem === 'lfp' ? ' Lithium batteries last for years.' : ''),
-        '<div class="bat-adj" role="group" aria-label="Battery size"><button type="button" data-bat="-1" aria-label="Smaller battery">&minus;</button><span>Battery size</span><button type="button" data-bat="1" aria-label="Bigger battery">+</button></div>');
+        'It keeps your home running for about ' + hrs(b.runtimeH) + ' in a power cut.' + (b.model.chem === 'lfp' ? ' Lithium batteries last for years.' : ''));
     }
     if (sys.controllers) html += partRow('Solar charger', sys.controllers.item, '<b>' + sys.controllers.units + ' &times;</b> solar charger', sys.controllers.units, sys.controllers.short, 'It charges the battery from the panels.');
     if (sys.pv) html += partRow('Solar panels', sys.pv.panel, '<b>' + sys.pv.count + ' &times;</b> ' + sys.pv.panel.wp + ' W panels &middot; about ' + n0(sys.pv.areaM2) + ' m&sup2; of roof', sys.pv.count, sys.pv.short,
@@ -215,9 +210,9 @@
   }
 
   function statsHtml(sys, res) {
-    var L = res.load, t = [['Total load', pw(L.runW)], ['Used in a day', kwh(L.dailyWh / 1000)], ['Backup time', hrs(sys.battery.runtimeH)]];
+    var L = res.load, t = [['Total load', pw(L.runW)], ['Used in a day', kwh(L.dailyWh / 1000)], ['Backup time', hrs(sys.battery.runtimeH), '<div class="bat-adj" role="group" aria-label="Adjust the backup time"><button type="button" data-bat="-1" aria-label="Less backup time">&minus;</button><span>Adjust</span><button type="button" data-bat="1" aria-label="More backup time">+</button></div>']];
     if (sys.pv) t.push(['Solar a day', kwh(sys.pv.yieldKWh)]);
-    return '<div class="stats">' + t.map(function (x) { return '<div class="stat-tile"><span class="k">' + x[0] + '</span><span class="v">' + x[1] + '</span></div>'; }).join('') + '</div>';
+    return '<div class="stats">' + t.map(function (x) { return '<div class="stat-tile"><span class="k">' + x[0] + '</span><span class="v">' + x[1] + '</span>' + (x[2] || '') + '</div>'; }).join('') + '</div>';
   }
 
   function notesHtml(sys, res) {
@@ -256,7 +251,7 @@
     var L = res.load, s = [];
     s.push('Everything on your list adds up to ' + pw(L.runW) + '. The inverter is big enough to run it all at the same time' + (L.surgeExtraW ? ', with room for the extra pull when an AC, fridge or pump starts.' : '.'));
     s.push('In a day your appliances use about ' + kwh(L.dailyWh / 1000) + '. Fridges and ACs switch on and off by themselves, so they use less than their watts times their hours.');
-    s.push('The battery is sized to keep you going for about ' + hrs(state.hours) + ' in a power cut, with some kept in reserve so the battery lasts longer.');
+    s.push('The battery keeps you going for about ' + hrs(sys.battery.runtimeH) + ' in a power cut, with some kept in reserve so the battery lasts longer. Use the minus and plus under Backup time for a smaller or bigger battery.');
     if (sys.pv) s.push('The panels are sized for the sun in ' + region().label + ' and make about ' + kwh(sys.pv.yieldKWh) + ' a day.');
     s.push('We compared every EURONET system that can do this job and picked the best fit with the fewest parts.');
     return '<details class="how"><summary>Why we picked this system</summary><div class="how-body"><ol>' + s.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ol></div></details>';
@@ -270,14 +265,13 @@
       state.hours = h;
       var b = result().best;
       if (b && b.battery && (dir > 0 ? b.battery.totalKWh > cur.totalKWh : b.battery.totalKWh < cur.totalKWh)) {
-        state.duration = 'custom'; $$('input[name="duration"]').forEach(function (r) { r.checked = false; });
         save(); syncControls(); renderAnswer();
         var again = $('[data-bat="' + dir + '"]'); if (again) again.focus();
         return;
       }
     }
     state.hours = was;
-    var stop = $('[data-bat="' + dir + '"]'); if (stop) { stop.disabled = true; stop.title = dir > 0 ? 'This is the biggest battery we size online' : 'This is the smallest battery for your load'; }
+    var stop = $('[data-bat="' + dir + '"]'); if (stop) { stop.disabled = true; stop.title = dir > 0 ? 'This is the longest backup we size online' : 'This is the shortest backup for your load'; }
   }
 
   var current = null;
