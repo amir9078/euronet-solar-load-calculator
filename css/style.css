@@ -517,7 +517,7 @@ details[open] > summary ~ * { animation: rise .28s cubic-bezier(.2, .8, .2, 1) b
 .pick-row .meta { display: block; font-size: 12.5px; color: var(--muted); margin-top: 2px; }
 .pick-row .btn { min-width: 104px; }
 .sqs { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
-.sq { display: inline-flex; align-items: baseline; gap: 6px; padding: 3px 10px; border-radius: 999px; background: var(--ok-50); color: var(--ok); font-size: 12px; font-weight: 600; }
+.sq { display: inline-flex; align-items: baseline; gap: 6px; padding: 5px 12px; border-radius: 999px; background: var(--ok-50); color: var(--ok); font-size: 12px; font-weight: 600; }
 .sq .sq-v { font-weight: 700; font-variant-numeric: tabular-nums; }
 .sq.zero { background: var(--bg); color: var(--muted); }
 .sq.cur { box-shadow: 0 0 0 1.5px currentColor inset; }
@@ -528,7 +528,7 @@ details[open] > summary ~ * { animation: rise .28s cubic-bezier(.2, .8, .2, 1) b
 .pk-group { margin-top: 16px; }
 .pk-group h3 { font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
 .pk-list { list-style: none; padding: 0; margin: 8px 0 0; display: grid; gap: 6px; }
-.pk-list li { display: grid; grid-template-columns: 26px minmax(0, 1fr) repeat(3, 36px); gap: 6px; align-items: center; padding: 6px 6px 6px 10px; border: 1px solid var(--line); border-radius: 12px; animation: rise .25s cubic-bezier(.2, .8, .2, 1) both; }
+.pk-list li { display: grid; grid-template-columns: 26px minmax(0, 1fr) repeat(3, 36px); gap: 6px; align-items: center; padding: 8px 8px 8px 12px; border: 1px solid var(--line); border-radius: 12px; animation: rise .25s cubic-bezier(.2, .8, .2, 1) both; }
 .pk-list .rank { width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; font-size: 12px; font-weight: 700; background: var(--indigo); color: #fff; }
 .pk-list .pk-name { font-size: 13.5px; font-weight: 600; line-height: 1.3; }
 .pk-list button { width: 36px; height: 36px; border-radius: 10px; border: 1.5px solid var(--line); background: #fff; font-size: 16px; line-height: 1; padding: 0; }
