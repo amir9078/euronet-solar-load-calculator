@@ -124,3 +124,9 @@ body.at-answer .jump { transform: translateY(110%); }
 @media print { .jump { display: none !important; } details.wiring { display: none; } }
 .hero .wrap, .jump .wrap { max-width: 940px; }
 .lm-figs { align-items: end; }
+
+/* the reason for each part, and the full reasoning right under the parts */
+.why-pick { margin-top: 8px; font-size: 12.5px; line-height: 1.45; color: #2b2d55; }
+.why-pick b { display: block; font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--indigo); }
+.answer-tag { margin-top: 0; }
+.answer .how { box-shadow: none; border-radius: 12px; margin-top: 14px; }
