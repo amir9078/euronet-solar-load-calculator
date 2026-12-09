@@ -326,7 +326,7 @@ body.on-results .site-footer { margin-top: 40px; }
 .chips-tight .chip .chip-body { min-height: 44px; padding: 10px 14px; }
 #region { margin-bottom: 4px; }
 .tune { margin-top: 22px; }
-.tune .toolbar { margin-top: 4px; padding-top: 0; border-top: 0; }
+#pick-appliances .toolbar { margin-top: 4px; padding-top: 0; border-top: 0; }
 .tune-numbers { margin-top: 8px; }
 
 .answer-card { background: #fff; border: 2px solid var(--indigo); border-radius: 20px; padding: 18px 16px; box-shadow: var(--shadow); }

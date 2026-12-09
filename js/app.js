@@ -102,7 +102,7 @@
       return '<label class="goal"><input type="radio" name="goal" value="' + g.id + '"' + (g.id === state.goal ? ' checked' : '') + '>' +
         '<span class="goal-body">' + ICONS[g.id] + '<strong>' + esc(g.label) + '</strong><span>' + esc(g.hint) + '</span></span></label>';
     }).join('');
-    $('#presets').innerHTML = D.PRESETS.filter(function (p) { return p.id !== 'p0'; }).map(function (p) {
+    $('#presets').innerHTML = D.PRESETS.map(function (p) {
       return '<label class="chip"><input type="radio" name="preset" value="' + p.id + '"' + (state.preset === p.id ? ' checked' : '') + '>' +
         '<span class="chip-body"><span class="chip-title">' + esc(p.label) + '</span><span class="chip-hint">' + esc(p.hint) + '</span></span></label>';
     }).join('');
@@ -122,6 +122,14 @@
     $('#quick').innerHTML = [500, 1000, 2000, 3000, 5000, 8000].map(function (w) { return '<button type="button" data-loadw="' + w + '" aria-pressed="false">' + pw(w) + '</button>'; }).join('');
     renderAppliances();
     syncControls();
+  }
+
+  // running load against motor start, on a scale that grows with the load so it reads from a few lights to a villa
+  function meter(L, note) {
+    var top = [1500, 3000, 6000, 12000, 25000, 50000, 200000].filter(function (x) { return x >= L.peakW; })[0] || 200000;
+    return '<div class="lm-row"><span>Running <b>' + pw(L.runW) + '</b></span><span>' + (L.surgeExtraW ? 'Motor start ' + pw(L.peakW) : 'No motor start') + '</span></div>' +
+      '<div class="lm-track"><i class="lm-peak" style="width:' + Math.min(100, L.peakW / top * 100) + '%"></i><i class="lm-run" style="width:' + Math.min(100, L.runW / top * 100) + '%"></i></div>' +
+      '<p class="hint">' + esc(note) + '</p>';
   }
 
   function syncControls() {
@@ -146,8 +154,6 @@
     $('#load-direct').hidden = state.loadMode !== 'direct';
     $('#load-appl').hidden = state.loadMode === 'direct';
     $('#loadw').value = state.loadW; $('#homekwh').value = state.homeKWh || ''; $('#motors').checked = state.motors;
-    $('#tune-summary').textContent = g === 'pump' || biz || dir ? 'Fine-tune the numbers' : 'Fine-tune appliances and numbers';
-    $('#tune-appliances').hidden = g === 'pump' || biz || dir;
     $('#hours-block').hidden = g === 'grid' || g === 'pump' || (biz && state.bizMode === 'grid');
     $('#coverage-block').hidden = g === 'pump' || (g === 'backup' && !state.solar);
     $('#together-block').hidden = g === 'pump' || biz || dir;
@@ -157,12 +163,9 @@
     var L = E.computeLoad(state.qty, D, state.simult);
     var DL = homeLoad();
     $$('#quick button').forEach(function (b) { b.setAttribute('aria-pressed', String(+b.dataset.loadw === state.loadW)); });
-    // bar scale grows with the load so the meter stays readable from a few lights to a villa
-    var top = [1500, 3000, 6000, 12000, 25000, 50000, 200000].filter(function (x) { return x >= DL.peakW; })[0] || 200000;
-    $('#load-meter').innerHTML = '<div class="lm-row"><span>Running <b>' + pw(DL.runW) + '</b></span><span>' + (DL.surgeExtraW ? 'Motor start ' + pw(DL.peakW) : 'No motor start') + '</span></div>' +
-      '<div class="lm-track"><i class="lm-peak" style="width:' + Math.min(100, DL.peakW / top * 100) + '%"></i><i class="lm-run" style="width:' + Math.min(100, DL.runW / top * 100) + '%"></i></div>' +
-      '<p class="hint">' + (state.loadW > A.maxConnectedW ? 'For a load this size choose Business, factory or project above.' : 'About ' + nd(DL.dailyWh / 1000, 1) + ' kWh a day' + (DL.estimatedDaily ? ', our estimate. Add your monthly units for a closer figure.' : ', from your bill.')) + '</p>';
-    $('#home-hint').textContent = L.count ? L.count + ' appliances, ' + pw(L.connectedW) + ' connected, about ' + nd(L.dailyWh / 1000, 1) + ' kWh a day. Change them under Fine-tune.' : 'Pick a home type or add appliances under Fine-tune.';
+    $('#load-meter').innerHTML = meter(DL, state.loadW > A.maxConnectedW ? 'For a load this size choose Business, factory or project above.' : 'About ' + nd(DL.dailyWh / 1000, 1) + ' kWh a day' + (DL.estimatedDaily ? ', our estimate. Add your monthly units for a closer figure.' : ', from your bill.'));
+    $('#appl-meter').innerHTML = meter(L, !L.count ? 'Nothing picked yet. Add your equipment below.' : L.connectedW > A.maxConnectedW ? 'For a load this size choose Business, factory or project above.'
+      : L.count + ' items, ' + pw(L.connectedW) + ' if all were on at once. About ' + nd(L.dailyWh / 1000, 1) + ' kWh a day.' + (L.surgeFrom && L.surgeExtraW ? ' Biggest motor start: ' + L.surgeFrom.name + '.' : ''));
   }
 
   /* ---------- appliance list (fine-tune) ---------- */
@@ -437,7 +440,7 @@
     current = res;
     var r = region();
     if (!res.best) {
-      var why = res.expert ? 'This is bigger than we size online. Our engineers design systems like this from a site survey.' : (direct() ? 'Enter your load and the system appears here.' : 'Pick a home type or add appliances and the system appears here.');
+      var why = res.expert ? 'This is bigger than we size online. Our engineers design systems like this from a site survey.' : (direct() ? 'Enter your load and the system appears here.' : 'Pick a home like yours or add your equipment and the system appears here.');
       host.innerHTML = '<div class="answer-card"><p class="headline">' + esc(why) + '</p><div class="answer-cta"><a class="btn btn-wa" target="_blank" rel="noopener" href="https://wa.me/' + r.wa + '?text=' + encodeURIComponent('Hello EURONET, I need help sizing a solar system. ' + shareUrl()) + '">Talk to an engineer on WhatsApp</a></div></div>';
       $('#jump-text').textContent = 'Your system';
       return;

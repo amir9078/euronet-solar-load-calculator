@@ -23,6 +23,14 @@ test('2 BHK load worked by hand', () => {
   near(l.avgW, 1479.2, 0.01); near(l.dailyWh, 12604, 0.5);
 });
 
+test('equipment list worked by hand: fridge, 1 ton AC, 4 bulbs, all on', () => {
+  const l = engine.computeLoad({ fridge: 1, ac1: 1, led9: 4 }, data, 1);
+  near(l.connectedW, 200 + 1100 + 36, 0.01); near(l.runW, 1336, 0.01);
+  near(l.peakW, 1336 + 1100 * 1.5, 0.01, 'the AC is the biggest start, 2.5 times its running power');
+  near(l.dailyWh, 200 * 0.4 * 24 + 1100 * 0.7 * 8 + 36 * 6, 0.01, 'watts x share of time drawing x hours a day');
+  near(l.avgW, 200 * 0.4 + 1100 * 0.7 + 36, 0.01, 'average draw allows for compressors cycling');
+});
+
 test('stock file is capped and holds only catalogue ids and the three countries', () => {
   const ids = new Set([...data.INVERTERS, ...data.BATTERIES, ...data.PANELS, ...data.ACCESSORIES, ...data.CONTROLLERS, ...data.DC_PUMPS].map((i) => i.id));
   for (const [id, v] of Object.entries(stock.items)) {
@@ -66,7 +74,7 @@ function checkSystem(s, ctx, res, strict) {
       assert.ok(s.pv.count * s.pv.panel.wp <= cap + s.pv.panel.wp, 'within solar input');
       if (!inv.solar) assert.ok(s.controllers, 'inverter without solar charger has controllers');
     } else assert.ok(!s.pv);
-    if (inv.kind === 'mf') assert.ok(!(res.load.surgeFrom && res.load.surgeFrom.surge >= 2.5), 'MF only without compressors');
+    if (inv.kind === 'mf') assert.ok(!res.load.hasCompressor, 'MF only without compressors');
   }
   if (o.goal === 'grid') {
     assert.equal(inv.kind, 'ongrid');
@@ -153,6 +161,10 @@ test('budget alternative: MF only without compressors, controllers sized to the 
   }
   const fridge = engine.recommend({ fridge: 1, led9: 4 }, { goal: 'backup', region: 'ae', backupHours: 4, solar: false, coverage: 0, psh: 5.5, simult: 0.8 }, data, stock);
   for (const s of [fridge.best, ...fridge.alternatives]) assert.notEqual(s.inverter.item.kind, 'mf', 'no modified sine with a fridge');
+  // the mixer has the bigger start, but the fridge still rules modified sine out
+  const mixed = engine.recommend({ fridge: 1, mixer: 1, led9: 4 }, { goal: 'backup', region: 'ae', backupHours: 4, solar: false, coverage: 0, psh: 5.5, simult: 0.8 }, data, stock);
+  assert.equal(mixed.load.surgeFrom.id, 'mixer'); assert.ok(mixed.load.hasCompressor);
+  for (const s of [mixed.best, ...mixed.alternatives]) assert.notEqual(s.inverter.item.kind, 'mf', 'no modified sine with a fridge and a mixer');
 });
 test('DC pumps by depth and outlet', () => {
   for (const [type, extra] of [['sub', { depthM: 40 }], ['sub', { depthM: 100 }], ['surf', { outletIn: 3 }], ['surf', { outletIn: 2 }]]) {

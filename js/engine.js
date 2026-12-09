@@ -40,7 +40,7 @@
     var known = opts.dailyKWh > 0;
     return {
       count: 1, items: [], simult: 1, direct: true, estimatedDaily: !known, motors: opts.motors !== false,
-      connectedW: runW, runW: runW, avgW: runW, heavyW: 0,
+      connectedW: runW, runW: runW, avgW: runW, heavyW: 0, hasCompressor: opts.motors !== false,
       surgeExtraW: extra, surgeFrom: extra ? { id: 'motor', name: 'Motor start', surge: 3 } : null, peakW: runW + extra,
       dailyWh: known ? opts.dailyKWh * 1000 : runW * A.directDailyHours
     };
@@ -48,7 +48,7 @@
 
   function computeLoad(qty, data, simult) {
     var s = simult > 0 ? simult : 1;
-    var connectedW = 0, avgBase = 0, dailyWh = 0, surgeExtraW = 0, surgeFrom = null, count = 0, heavyW = 0;
+    var connectedW = 0, avgBase = 0, dailyWh = 0, surgeExtraW = 0, surgeFrom = null, count = 0, heavyW = 0, compressor = false;
     var items = [];
     data.APPLIANCES.forEach(function (a) {
       var q = Math.max(0, Math.floor(qty[a.id] || 0));
@@ -59,6 +59,7 @@
       dailyWh += wq * a.duty * a.hrs;
       count += q;
       if (a.heavy) heavyW += wq;
+      if (a.surge >= 2.5) compressor = true;
       var extra = a.w * (a.surge - 1);
       if (extra > surgeExtraW) { surgeExtraW = extra; surgeFrom = a; }
       items.push({ id: a.id, name: a.name, qty: q, w: a.w, totalW: wq, dailyWh: wq * a.duty * a.hrs, heavy: !!a.heavy });
@@ -66,7 +67,7 @@
     var runW = connectedW * s;
     return {
       count: count, items: items, simult: s, connectedW: connectedW, runW: runW, avgW: avgBase * s,
-      heavyW: heavyW, surgeExtraW: surgeExtraW, surgeFrom: surgeFrom, peakW: runW + surgeExtraW, dailyWh: dailyWh
+      heavyW: heavyW, hasCompressor: compressor, surgeExtraW: surgeExtraW, surgeFrom: surgeFrom, peakW: runW + surgeExtraW, dailyWh: dailyWh
     };
   }
 
@@ -267,7 +268,7 @@
       if (!(inv.kind === 'hybrid' || inv.kind === 'offgrid' || ((inv.kind === 'lf' || inv.kind === 'mf') && !biz))) return;
       if (inv.business && !biz) return;
       // modified sine is not for compressors and pumps
-      if (inv.kind === 'mf' && load.surgeFrom && load.surgeFrom.surge >= 2.5) return;
+      if (inv.kind === 'mf' && load.hasCompressor) return;
       var units = 0, tight = false;
       for (var u = 1; u <= inv.parallelMax && !units; u++) {
         var rated = inv.ratedW * u, surge = (inv.surgeW || inv.ratedW) * u;

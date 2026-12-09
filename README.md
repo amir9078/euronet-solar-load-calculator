@@ -22,7 +22,7 @@ For the chosen country it builds every inverter, battery and panel combination t
 
 ## Load entry
 
-For the three home goals the customer types the load they want to run at one time, in watts. Monthly kWh from the bill is optional. "Work it out for me" switches to the home types and the appliance list.
+For the three home goals the customer types the load they want to run at one time, in watts. Monthly kWh from the bill is optional. "I don't know my power" hides those fields and shows the home types and the full equipment list in the same place, with a live figure for running load, motor start and kWh a day.
 
 ## The sums
 

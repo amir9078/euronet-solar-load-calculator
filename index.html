@@ -54,8 +54,8 @@
         <div class="q" id="q-home">
           <h3 class="q-title"><span class="q-num">2</span>How much power do you use</h3>
           <div class="chips" role="radiogroup" aria-label="How to give your load">
-            <label class="chip"><input type="radio" name="loadmode" value="direct"><span class="chip-body"><span class="chip-title">Enter my load</span><span class="chip-hint">I know my watts or units</span></span></label>
-            <label class="chip"><input type="radio" name="loadmode" value="appliances"><span class="chip-body"><span class="chip-title">Work it out for me</span><span class="chip-hint">By home type or appliances</span></span></label>
+            <label class="chip"><input type="radio" name="loadmode" value="direct"><span class="chip-body"><span class="chip-title">I know my power</span><span class="chip-hint">Enter the watts or units</span></span></label>
+            <label class="chip"><input type="radio" name="loadmode" value="appliances"><span class="chip-body"><span class="chip-title">I don't know my power</span><span class="chip-hint">Pick your equipment instead</span></span></label>
           </div>
           <div id="load-direct">
             <div class="grid-2 q-sub">
@@ -78,9 +78,25 @@
             <div class="load-meter" id="load-meter"></div>
           </div>
           <div id="load-appl" hidden>
-            <p class="label q-sub" id="preset-label">Home type</p>
+            <p class="label q-sub" id="preset-label">Start from a home like yours</p>
             <div class="chips" id="presets" role="radiogroup" aria-labelledby="preset-label"></div>
-            <p class="hint" id="home-hint"></p>
+            <div class="load-meter" id="appl-meter"></div>
+            <p class="label q-sub">Then set how many of each you have</p>
+            <div id="pick-appliances">
+              <div class="toolbar">
+                <div class="seg" role="group" aria-label="Show appliances" id="filter">
+                  <button type="button" aria-pressed="true" data-filter="all">All</button>
+                  <button type="button" aria-pressed="false" data-filter="everyday">Everyday</button>
+                  <button type="button" aria-pressed="false" data-filter="heavy">Heavy</button>
+                </div>
+                <label class="search">
+                  <span class="sr">Search appliances</span>
+                  <input id="search" type="search" placeholder="Search appliances" autocomplete="off">
+                </label>
+              </div>
+              <div id="appliances" class="appliances"></div>
+              <p id="no-match" class="empty" hidden>Nothing matches that search. Try a shorter word.</p>
+            </div>
           </div>
         </div>
 
@@ -148,24 +164,8 @@
         </div>
 
         <details class="more tune" id="tune">
-          <summary id="tune-summary">Fine-tune appliances and numbers</summary>
+          <summary>Fine-tune the numbers</summary>
           <div class="more-body">
-            <div id="tune-appliances">
-              <div class="toolbar">
-                <div class="seg" role="group" aria-label="Show appliances" id="filter">
-                  <button type="button" aria-pressed="true" data-filter="all">All</button>
-                  <button type="button" aria-pressed="false" data-filter="everyday">Everyday</button>
-                  <button type="button" aria-pressed="false" data-filter="heavy">Heavy</button>
-                </div>
-                <label class="search">
-                  <span class="sr">Search appliances</span>
-                  <input id="search" type="search" placeholder="Search appliances" autocomplete="off">
-                </label>
-              </div>
-              <div id="appliances" class="appliances"></div>
-              <p id="no-match" class="empty" hidden>Nothing matches that search. Try a shorter word.</p>
-            </div>
-
             <div class="grid-2 tune-numbers">
               <div class="block" id="hours-block">
                 <label class="label" for="hours">Hours the battery should carry your load</label>
