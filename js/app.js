@@ -8,7 +8,13 @@
   var STORE = 'euronet-finder-v3';
   var MAXQ = 30;
   var MAXOWN = 10;
-  var STOCK = null;
+  // every product counts as available, so the best system is picked from the whole range
+  var STOCK = (function () {
+    var all = {}, items = {};
+    D.REGIONS.forEach(function (r) { all[r.id] = 1e6; });
+    ['INVERTERS', 'BATTERIES', 'PANELS', 'CONTROLLERS', 'ACCESSORIES', 'DC_PUMPS'].forEach(function (g) { (D[g] || []).forEach(function (x) { items[x.id] = all; }); });
+    return { items: items };
+  })();
 
   function $(s, r) { return (r || document).querySelector(s); }
   function $$(s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); }
@@ -20,7 +26,7 @@
   function n0(x) { return nd(Math.round(x), 0); }
   function pw(w) { return w >= 1000 ? nd(w / 1000, 1) + ' kW' : n0(w) + ' W'; }
   function kwh(x) { return nd(x, x < 10 ? 1 : 0) + ' kWh'; }
-  function hrs(h) { var r = Math.round(h); return (h < 10 ? nd(h, 1) : n0(h)) + (r === 1 ? ' hour' : ' hours'); }
+  function hrs(h) { var t = h < 10 ? nd(h, 1) : n0(h); return t + (t === '1' ? ' hour' : ' hours'); }
   function pct(x) { return Math.round(x * 100) + '%'; }
 
   /* ---------- state ---------- */
@@ -96,7 +102,7 @@
   function result() {
     return E.recommend(state.qty, {
       loadW: direct() ? state.loadW : 0, dailyKWh: state.homeKWh / 30, motors: state.motors,
-      goal: state.goal, region: region().stock, backupHours: state.hours, solar: state.goal === 'off' ? true : state.solar,
+      goal: state.goal, region: state.region, backupHours: state.hours, solar: state.goal === 'off' ? true : state.solar,
       coverage: state.coverage, psh: state.psh, simult: state.simult, pumpKw: pump().kw, pumpType: state.pumpType, depthM: state.depthM, outletIn: state.outletIn,
       monthlyKWh: state.monthlyKWh, peakKW: state.peakKW, bizMode: state.bizMode
     }, AD(), STOCK);
@@ -116,6 +122,7 @@
 
   function syncControls() {
     $('#solar').checked = state.solar;
+    $('#sun-note').textContent = region().label === 'Another country' ? 'We use 5 hours of full sun a day to size your panels.' : region().label + ' gets about ' + nd(region().psh, 1) + ' hours of full sun a day. We use this to size your panels.';
     var L = E.computeLoad(state.qty, AD(), state.simult);
     $('#appl-meter').innerHTML = meter(L, !L.count ? 'Nothing picked yet. Tap your appliances above.' : L.connectedW > A.maxConnectedW ? 'This is a big load. Our engineers will size it with you.'
       : 'Everything on your list, switched on together.');
@@ -176,20 +183,16 @@
   }
 
   /* ---------- answer ---------- */
-  function stockChip(item, need, short) {
-    return short ? '<span class="chip-stock order">' + (short < need ? 'Part to order' : 'To order') + '</span>' : '';
-  }
-
   function partRow(role, item, qtyLine, need, short, why, extra) {
-    return '<li class="prod"><div class="ph"><img src="' + esc(item.img) + '" alt="" loading="lazy" width="76" height="76"></div><div>' +
+    return '<li class="prod"><div class="ph"><img src="' + esc(item.img) + '" alt="" loading="lazy" width="160" height="160"></div><div>' +
       '<span class="role">' + esc(role) + '</span><a class="pn" href="' + esc(item.url) + '" target="_blank" rel="noopener">' + esc(item.name) + '</a>' +
-      '<p class="pq">' + qtyLine + '</p>' + (why ? '<p class="why-pick"><b>Why this one</b> ' + esc(why) + '</p>' : '') + (extra || '') + stockChip(item, need, short) + '</div></li>';
+      '<p class="pq">' + qtyLine + '</p>' + (why ? '<p class="why-pick"><b>Why this one</b> ' + esc(why) + '</p>' : '') + (extra || '') + '</div></li>';
   }
 
   function short(name) { return name.replace(/ Hybrid Inverter| Off Grid Inverter| Inverter/i, '').replace(/^Hybrid /, '').replace(/ Series/, ''); }
 
   function headline(sys, res) {
-    var t = 'This system runs your home for about ' + hrs(sys.battery.runtimeH) + ' in a power cut';
+    var t = 'This system keeps your home running through a ' + state.hours + ' hour power cut';
     if (sys.pv) t += ', and its solar panels make about ' + kwh(sys.pv.yieldKWh) + ' a day';
     return t + '.';
   }
@@ -201,7 +204,7 @@
     if (sys.battery && !sys.battery.builtIn) {
       var b = sys.battery;
       html += partRow('Battery', b.model, '<b>' + b.units + ' &times;</b> ' + (b.units > 1 ? 'batteries' : 'battery') + ' &middot; ' + kwh(b.totalKWh) + ' in total', b.units, b.short,
-        'It keeps your home running for about ' + hrs(b.runtimeH) + ' in a power cut.' + (b.model.chem === 'lfp' ? ' Lithium batteries last for years.' : ''));
+        'Sized for your ' + hrs(state.hours) + ' of backup. At normal use it lasts about ' + hrs(b.runtimeH) + '.' + (b.model.chem === 'lfp' ? ' Lithium batteries last for years.' : ''));
     }
     if (sys.controllers) html += partRow('Solar charger', sys.controllers.item, '<b>' + sys.controllers.units + ' &times;</b> solar charger', sys.controllers.units, sys.controllers.short, 'It charges the battery from the panels.');
     if (sys.pv) html += partRow('Solar panels', sys.pv.panel, '<b>' + sys.pv.count + ' &times;</b> ' + sys.pv.panel.wp + ' W panels &middot; about ' + n0(sys.pv.areaM2) + ' m&sup2; of roof', sys.pv.count, sys.pv.short,
@@ -210,14 +213,18 @@
   }
 
   function statsHtml(sys, res) {
-    var L = res.load, t = [['Total load', pw(L.runW)], ['Used in a day', kwh(L.dailyWh / 1000)], ['Backup time', hrs(sys.battery.runtimeH), '<div class="bat-adj" role="group" aria-label="Adjust the backup time"><button type="button" data-bat="-1" aria-label="Less backup time">&minus;</button><span>Adjust</span><button type="button" data-bat="1" aria-label="More backup time">+</button></div>']];
-    if (sys.pv) t.push(['Solar a day', kwh(sys.pv.yieldKWh)]);
-    return '<div class="stats">' + t.map(function (x) { return '<div class="stat-tile"><span class="k">' + x[0] + '</span><span class="v">' + x[1] + '</span>' + (x[2] || '') + '</div>'; }).join('') + '</div>';
+    var L = res.load, h = state.hours;
+    var backup = '<div class="stat-tile stat-backup"><span class="k">Backup time</span>' +
+      '<div class="bat-adj" role="group" aria-label="Backup time"><button type="button" data-bat="-1" aria-label="One hour less"' + (h <= 1 ? ' disabled' : '') + '>&minus;</button>' +
+      '<span class="v">' + hrs(h) + '</span><button type="button" data-bat="1" aria-label="One hour more"' + (h >= 24 ? ' disabled' : '') + '>+</button></div>' +
+      '<span class="sub">Battery lasts about ' + hrs(sys.battery.runtimeH) + '</span></div>';
+    var t = [['Total load', pw(L.runW), 'Everything on together'], ['Used in a day', kwh(L.dailyWh / 1000), 'By your appliances']];
+    if (sys.pv) t.push(['Solar a day', kwh(sys.pv.yieldKWh), nd(state.psh, 1) + ' sun hours in ' + region().label]);
+    return '<div class="stats">' + t.map(function (x) { return '<div class="stat-tile"><span class="k">' + x[0] + '</span><span class="v">' + x[1] + '</span><span class="sub">' + esc(x[2]) + '</span></div>'; }).join('') + backup + '</div>';
   }
 
   function notesHtml(sys, res) {
     var n = [];
-    if (!res.fromStock) n.push('Some parts of this system are made to order for ' + region().label + '. Our team confirms the delivery time on the quote.');
     if (sys.tight) n.push('The inverter runs close to its limit. Moving a heavy appliance off the battery gives it more room.');
     if (sys.pv && sys.pv.capped) n.push('The inverter takes about ' + pw(sys.inverter.item.pvMaxW * sys.inverter.units) + ' of panels at most, so solar covers ' + pct(sys.pv.coverage) + ' instead of ' + pct(state.coverage) + '.');
     if (sys.pv && sys.pv.coverage < 0.99 && (sys.goal === 'off' || (sys.goal === 'biz' && sys.bizMode === 'off'))) n.push('The panels make about ' + pct(sys.pv.coverage) + ' of what you use in a day. With no grid, the rest needs a generator, or a lighter load.');
@@ -251,27 +258,17 @@
     var L = res.load, s = [];
     s.push('Everything on your list adds up to ' + pw(L.runW) + '. The inverter is big enough to run it all at the same time' + (L.surgeExtraW ? ', with room for the extra pull when an AC, fridge or pump starts.' : '.'));
     s.push('In a day your appliances use about ' + kwh(L.dailyWh / 1000) + '. Fridges and ACs switch on and off by themselves, so they use less than their watts times their hours.');
-    s.push('The battery keeps you going for about ' + hrs(sys.battery.runtimeH) + ' in a power cut, with some kept in reserve so the battery lasts longer. Use the minus and plus under Backup time for a smaller or bigger battery.');
-    if (sys.pv) s.push('The panels are sized for the sun in ' + region().label + ' and make about ' + kwh(sys.pv.yieldKWh) + ' a day.');
-    s.push('We compared every EURONET system that can do this job and picked the best fit with the fewest parts.');
+    s.push('The battery is sized for the ' + hrs(state.hours) + ' of backup you chose, with some kept in reserve so the battery lasts longer. Use the minus and plus on Backup time to change it one hour at a time.');
+    if (sys.pv) s.push(region().label + ' gets about ' + nd(state.psh, 1) + ' hours of full sun a day, so these panels make about ' + kwh(sys.pv.yieldKWh) + ' a day after normal losses.');
+    s.push('We compared every EURONET system that can do this job and picked the one that fits your load and backup time most closely.');
     return '<details class="how"><summary>Why we picked this system</summary><div class="how-body"><ol>' + s.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ol></div></details>';
   }
 
-  // the next battery size up or down: move the backup hours until the best system holds more, or less, energy
-  function stepBattery(dir) {
-    var was = state.hours, cur = current && current.best && current.best.battery;
-    if (!cur) return;
-    for (var h = was + dir; h >= 1 && h <= 24; h += dir) {
-      state.hours = h;
-      var b = result().best;
-      if (b && b.battery && (dir > 0 ? b.battery.totalKWh > cur.totalKWh : b.battery.totalKWh < cur.totalKWh)) {
-        save(); syncControls(); renderAnswer();
-        var again = $('[data-bat="' + dir + '"]'); if (again) again.focus();
-        return;
-      }
-    }
-    state.hours = was;
-    var stop = $('[data-bat="' + dir + '"]'); if (stop) { stop.disabled = true; stop.title = dir > 0 ? 'This is the longest backup we size online' : 'This is the shortest backup for your load'; }
+  // one hour more or less backup; the battery is sized again each time
+  function stepBackup(dir) {
+    state.hours = clamp(state.hours + dir, 1, 24);
+    save(); renderAnswer();
+    var again = $('[data-bat="' + dir + '"]'); if (again && !again.disabled) again.focus();
   }
 
   var current = null;
@@ -355,7 +352,7 @@
     else if (t.name === 'duration') {
       var du = byId(D.DURATIONS, t.value); state.duration = du.id; state.hours = du.hours; state.coverage = state.goal === 'grid' ? state.coverage : du.coverage; changed();
     }
-    else if (t.id === 'region') { state.region = t.value; state.psh = region().psh; changed(); }
+    else if (t.id === 'region') { state.region = t.value; state.psh = region().psh; syncControls(); changed(); }
     else if (t.id === 'solar') { state.solar = t.checked; changed(); }
     else if (t.id === 'hours') { state.duration = 'custom'; $$('input[name="duration"]').forEach(function (r) { r.checked = false; }); changed(); }
     else if (t.id === 'coverage') changed();
@@ -404,7 +401,7 @@
     }
     if (e.target.id === 'clear-all') { state.qty = {}; state.own = []; state.custom = {}; renderAppliances(); changed(); return; }
     var bat = e.target.closest('[data-bat]');
-    if (bat && !bat.disabled) { stepBattery(+bat.dataset.bat); return; }
+    if (bat && !bat.disabled) { stepBackup(+bat.dataset.bat); return; }
   });
   document.addEventListener('error', function (e) { if (e.target && e.target.tagName === 'IMG') e.target.style.visibility = 'hidden'; }, true);
 
@@ -412,11 +409,9 @@
   var m = /[#&]s=([^&]+)/.exec(location.hash);
   var saved = (m && decodeShare(m[1])) || restore();
   if (saved) { state = saved; state.all = false; state.search = ''; state.view = 0; }
+  state.psh = region().psh;
   renderQuestions();
   // the shortcut bar steps aside once the system is on screen
   if (window.IntersectionObserver) new IntersectionObserver(function (en) { document.body.classList.toggle('at-answer', en[0].isIntersecting); }, { rootMargin: '0px 0px -30% 0px' }).observe($('#answer'));
-  fetch('data/stock.json', { cache: 'no-cache' }).then(function (r) { return r.json(); }).then(function (s) { STOCK = s; renderAnswer(); }).catch(function () {
-    STOCK = { items: {} };
-    renderAnswer();
-  });
+  renderAnswer();
 })();

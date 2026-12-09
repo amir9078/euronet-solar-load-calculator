@@ -96,12 +96,17 @@
    * psh = peak sun hours per day on a tilted panel. Planning values, editable on screen.
    * Office numbers are the public ones listed on euronetworld.com.
    */
-  var REGIONS = [
-    { id: 'ae', stock: 'ae', label: 'United Arab Emirates', psh: 5.5, phone: '+971 55 552 7791', wa: '971555527791', office: 'Dubai' },
-    { id: 'sa', stock: 'sa', label: 'Saudi Arabia', psh: 5.8, phone: '+966 58 133 0529', wa: '966581330529', office: 'Riyadh' },
-    { id: 'ng', stock: 'ng', label: 'Nigeria', psh: 4.8, phone: '+234 916 304 1000', wa: '2349163041000', office: 'Lagos' },
-    { id: 'xx', stock: 'ae', label: 'Another country', psh: 5.0, phone: '+971 55 552 7791', wa: '971555527791', office: 'Dubai' }
-  ];
+  // every country, with its average hours of full sun a day (yearly average, used to size the panels).
+  // Three have their own EURONET office; the rest are served from Dubai.
+  var OFFICES = {
+    ae: { phone: '+971 55 552 7791', wa: '971555527791', office: 'Dubai' },
+    sa: { phone: '+966 58 133 0529', wa: '966581330529', office: 'Riyadh' },
+    ng: { phone: '+234 916 304 1000', wa: '2349163041000', office: 'Lagos' }
+  };
+  var REGIONS = "af|Afghanistan|5.3;al|Albania|4.2;dz|Algeria|5.6;ad|Andorra|4.3;ao|Angola|5.3;ag|Antigua and Barbuda|5.6;ar|Argentina|4.8;am|Armenia|4.4;au|Australia|5.6;at|Austria|3.3;az|Azerbaijan|4.1;bs|Bahamas|5.3;bh|Bahrain|5.7;bd|Bangladesh|4.5;bb|Barbados|5.7;by|Belarus|2.9;be|Belgium|2.9;bz|Belize|4.9;bj|Benin|5.2;bt|Bhutan|4.4;bo|Bolivia|5.8;ba|Bosnia and Herzegovina|3.6;bw|Botswana|6.1;br|Brazil|5.0;bn|Brunei|4.7;bg|Bulgaria|3.8;bf|Burkina Faso|5.8;bi|Burundi|5.0;cv|Cabo Verde|5.9;kh|Cambodia|5.0;cm|Cameroon|4.9;ca|Canada|3.4;cf|Central African Republic|5.4;td|Chad|6.2;cl|Chile|5.5;cn|China|4.1;co|Colombia|4.5;km|Comoros|5.2;cg|Congo (Brazzaville)|4.5;cd|Congo (Kinshasa)|4.8;cr|Costa Rica|4.7;ci|Cote d'Ivoire|4.9;hr|Croatia|3.8;cu|Cuba|5.2;cy|Cyprus|5.3;cz|Czechia|3.0;dk|Denmark|2.8;dj|Djibouti|6.0;dm|Dominica|5.2;do|Dominican Republic|5.3;ec|Ecuador|4.3;eg|Egypt|6.2;sv|El Salvador|5.5;gq|Equatorial Guinea|4.2;er|Eritrea|6.0;ee|Estonia|2.7;sz|Eswatini|5.0;et|Ethiopia|5.7;fj|Fiji|5.0;fi|Finland|2.6;fr|France|3.6;ga|Gabon|4.3;gm|Gambia|5.7;ge|Georgia|3.9;de|Germany|2.9;gh|Ghana|4.9;gr|Greece|4.5;gd|Grenada|5.6;gt|Guatemala|5.1;gn|Guinea|5.3;gw|Guinea-Bissau|5.5;gy|Guyana|4.9;ht|Haiti|5.5;hn|Honduras|5.1;hu|Hungary|3.5;is|Iceland|2.2;in|India|5.1;id|Indonesia|4.7;ir|Iran|5.5;iq|Iraq|5.4;ie|Ireland|2.6;il|Israel|5.6;it|Italy|4.1;jm|Jamaica|5.3;jp|Japan|3.7;jo|Jordan|5.9;kz|Kazakhstan|3.9;ke|Kenya|5.6;ki|Kiribati|5.8;kw|Kuwait|5.6;kg|Kyrgyzstan|4.4;la|Laos|4.6;lv|Latvia|2.8;lb|Lebanon|5.3;ls|Lesotho|5.5;lr|Liberia|4.7;ly|Libya|6.0;li|Liechtenstein|3.3;lt|Lithuania|2.8;lu|Luxembourg|3.0;mg|Madagascar|5.5;mw|Malawi|5.5;my|Malaysia|4.6;mv|Maldives|5.4;ml|Mali|6.0;mt|Malta|5.0;mh|Marshall Islands|5.4;mr|Mauritania|6.1;mu|Mauritius|5.2;mx|Mexico|5.6;fm|Micronesia|4.9;md|Moldova|3.6;mc|Monaco|4.3;mn|Mongolia|4.3;me|Montenegro|4.0;ma|Morocco|5.5;mz|Mozambique|5.4;mm|Myanmar|4.9;na|Namibia|6.4;nr|Nauru|5.7;np|Nepal|4.7;nl|Netherlands|2.9;nz|New Zealand|3.9;ni|Nicaragua|5.2;ne|Niger|6.2;ng|Nigeria|4.8;kp|North Korea|3.9;mk|North Macedonia|4.1;no|Norway|2.5;om|Oman|6.0;pk|Pakistan|5.3;pw|Palau|4.9;ps|Palestine|5.6;pa|Panama|4.6;pg|Papua New Guinea|4.6;py|Paraguay|4.9;pe|Peru|5.3;ph|Philippines|4.8;pl|Poland|2.9;pt|Portugal|4.6;qa|Qatar|5.8;ro|Romania|3.7;ru|Russia|3.0;rw|Rwanda|4.9;kn|Saint Kitts and Nevis|5.6;lc|Saint Lucia|5.5;vc|Saint Vincent and the Grenadines|5.5;ws|Samoa|5.1;sm|San Marino|3.9;st|Sao Tome and Principe|4.2;sa|Saudi Arabia|5.8;sn|Senegal|5.8;rs|Serbia|3.8;sc|Seychelles|5.5;sl|Sierra Leone|4.9;sg|Singapore|4.4;sk|Slovakia|3.2;si|Slovenia|3.5;sb|Solomon Islands|4.8;so|Somalia|6.0;za|South Africa|5.6;kr|South Korea|3.9;ss|South Sudan|5.8;es|Spain|4.6;lk|Sri Lanka|5.0;sd|Sudan|6.4;sr|Suriname|4.9;se|Sweden|2.7;ch|Switzerland|3.4;sy|Syria|5.3;tw|Taiwan|3.9;tj|Tajikistan|4.6;tz|Tanzania|5.4;th|Thailand|4.9;tl|Timor-Leste|5.4;tg|Togo|5.0;to|Tonga|4.9;tt|Trinidad and Tobago|5.2;tn|Tunisia|5.1;tr|Turkey|4.5;tm|Turkmenistan|4.7;tv|Tuvalu|5.4;ug|Uganda|5.3;ua|Ukraine|3.3;ae|United Arab Emirates|5.5;gb|United Kingdom|2.7;us|United States|4.6;uy|Uruguay|4.6;uz|Uzbekistan|4.6;vu|Vanuatu|4.9;ve|Venezuela|5.3;vn|Vietnam|4.3;ye|Yemen|6.2;zm|Zambia|5.7;zw|Zimbabwe|5.8;xx|Another country|5.0".split(';').map(function (row) {
+    var p = row.split('|'), o = OFFICES[p[0]] || OFFICES.ae;
+    return { id: p[0], stock: OFFICES[p[0]] ? p[0] : 'ae', label: p[1], psh: +p[2], phone: o.phone, wa: o.wa, office: o.office };
+  });
 
   /* ---------- What the customer wants ---------- */
   var GOALS = [
