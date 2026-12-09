@@ -176,4 +176,62 @@ test('empty selection gives no system, huge load asks for an engineer', () => {
   assert.equal(engine.recommend({ ac2: 30 }, { goal: 'backup', region: 'ae', backupHours: 3, solar: true, coverage: 0.4, psh: 5.5, simult: 0.8 }, data, stock).expert, true);
 });
 
+
+// the customer types the load instead of picking appliances
+test('typed-in load worked by hand', () => {
+  const A = data.ASSUMPTIONS;
+  const l = engine.directLoad({ loadW: 2000, dailyKWh: 0, motors: true }, A);
+  near(l.runW, 2000, 0.01); near(l.peakW, 3000, 0.01); near(l.avgW, 1600, 0.01); near(l.dailyWh, 14000, 0.01);
+  const big = engine.directLoad({ loadW: 12000, dailyKWh: 40, motors: true }, A);
+  near(big.peakW, 15300, 0.01, 'start allowance is capped'); near(big.dailyWh, 40000, 0.01, 'bill figure wins');
+  near(engine.directLoad({ loadW: 800, motors: false }, A).peakW, 800, 0.01, 'no motors, no start');
+});
+for (const r of ['ae', 'sa', 'ng']) for (const goal of ['backup', 'off', 'grid']) for (const loadW of [300, 1000, 2000, 3500, 6000, 9000, 15000, 30000]) for (const motors of [true, false]) for (const monthly of [0, 600]) {
+  const d = data.DURATIONS[goal === 'off' ? 2 : 1];
+  const o = { goal, region: r, backupHours: d.hours, solar: true, coverage: goal === 'grid' ? 0.7 : d.coverage, psh: 5.5, loadW, dailyKWh: monthly / 30, motors };
+  test(`${r} ${goal} typed load ${loadW} W motors ${motors} bill ${monthly}`, () => {
+    const res = engine.recommend({}, o, data, stock);
+    assert.ok(res.load.direct && res.load.runW === loadW, 'uses the typed load');
+    assert.ok(res.best || res.expert, 'gives an answer');
+    if (!res.best) return;
+    checkSystem(res.best, { r, o }, res, res.fromStock);
+    for (const a of res.alternatives) checkSystem(a, { r, o }, res, a.label === 'first' ? false : res.fromStock);
+  });
+}
+test('typed load: modified sine only when there are no motors', () => {
+  const res = engine.recommend({}, { goal: 'backup', region: 'ae', backupHours: 3, solar: false, coverage: 0, psh: 5.5, loadW: 600, motors: true }, data, stock);
+  for (const s of [res.best, ...res.alternatives]) assert.notEqual(s.inverter.item.kind, 'mf');
+  assert.equal(engine.recommend({}, { goal: 'backup', region: 'ae', backupHours: 3, solar: true, coverage: 0.4, psh: 5.5, loadW: 60000 }, data, stock).expert, true);
+});
+
+// products EURONET wants shown first
+test('preferred products come first when they do the job, and never break the sizing', () => {
+  assert.deepEqual(Object.keys(data.PREFERRED).sort(), ['ae', 'batteries', 'inverters', 'ng', 'panels', 'sa', 'weight']);
+  const ids = new Set([...data.INVERTERS, ...data.BATTERIES, ...data.PANELS].flatMap((i) => [i.id, i.series, i.chem]));
+  for (const set of [data.PREFERRED, data.PREFERRED.ae, data.PREFERRED.sa, data.PREFERRED.ng]) for (const g of ['inverters', 'batteries', 'panels']) for (const e of set[g]) assert.ok(ids.has(e), 'unknown preferred entry ' + e);
+  const o = { goal: 'backup', region: 'ae', backupHours: 8, solar: true, coverage: 0.7, psh: 5.5, loadW: 3000, motors: true };
+  const base = engine.recommend({}, o, data, stock);
+  const all = [base.best, ...base.alternatives].filter((s) => s.label !== 'first');
+  const other = all.find((s) => s.inverter.item.id !== base.best.inverter.item.id);
+  assert.ok(other, 'there is another inverter to prefer');
+  const pref = Object.assign({}, data, { PREFERRED: { inverters: [other.inverter.item.id], batteries: [other.battery.model.id], panels: [], weight: { first: 25, step: 3, floor: 5 } } });
+  const res = engine.recommend({}, o, pref, stock);
+  assert.equal(res.best.inverter.item.id, other.inverter.item.id, 'preferred inverter is the best match');
+  assert.ok(res.best.preferred);
+  checkSystem(res.best, { r: 'ae', o }, res, res.fromStock);
+  // a country's own list replaces the general one there, and only there
+  const perCountry = Object.assign({}, data, { PREFERRED: { inverters: [], batteries: [], panels: [], ae: { inverters: [other.inverter.item.id], batteries: [other.battery.model.id] } } });
+  assert.equal(engine.recommend({}, o, perCountry, stock).best.inverter.item.id, other.inverter.item.id, 'country list applies in that country');
+  const saBase = engine.recommend({}, Object.assign({}, o, { region: 'sa' }), data, stock), saPref = engine.recommend({}, Object.assign({}, o, { region: 'sa' }), perCountry, stock);
+  assert.equal(saPref.best.inverter.item.id, saBase.best.inverter.item.id, 'another country is untouched');
+  // a series name and a battery type work as entries too
+  const bySeries = Object.assign({}, data, { PREFERRED: { inverters: [other.inverter.item.series], batteries: ['gel'], panels: ['p450'] } });
+  const res2 = engine.recommend({}, o, bySeries, stock);
+  assert.ok(res2.best && Number.isFinite(res2.best.score));
+  checkSystem(res2.best, { r: 'ae', o }, res2, res2.fromStock);
+  // a preferred product that cannot carry the load is not forced in
+  const tiny = Object.assign({}, data, { PREFERRED: { inverters: ['a10'], batteries: [], panels: [] } });
+  assert.notEqual(engine.recommend({}, o, tiny, stock).best.inverter.item.id, 'a10');
+});
+
 console.log(passed + ' checks passed' + (process.exitCode ? ', with failures' : ''));

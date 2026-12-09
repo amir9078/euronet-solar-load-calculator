@@ -32,8 +32,13 @@
     <section class="hero hero-tight">
       <div class="wrap">
         <p class="eyebrow">Solar system finder</p>
-        <h1>The right solar system, from what we have in stock</h1>
+        <h1>The right solar system, from what we have <span class="hl">in stock</span></h1>
         <p class="lead">Answer three quick questions. We match your need to EURONET products sitting in our warehouse today and show one best system, ready to quote.</p>
+        <ul class="facts">
+          <li>Checked against live warehouse stock</li>
+          <li>Inverter, battery and panels matched</li>
+          <li>Quote on WhatsApp in one tap</li>
+        </ul>
       </div>
     </section>
 
@@ -47,9 +52,36 @@
         </div>
 
         <div class="q" id="q-home">
-          <h3 class="q-title"><span class="q-num">2</span>What should it power</h3>
-          <div class="chips" id="presets" role="radiogroup" aria-label="Home type"></div>
-          <p class="hint" id="home-hint"></p>
+          <h3 class="q-title"><span class="q-num">2</span>How much power do you use</h3>
+          <div class="chips" role="radiogroup" aria-label="How to give your load">
+            <label class="chip"><input type="radio" name="loadmode" value="direct"><span class="chip-body"><span class="chip-title">Enter my load</span><span class="chip-hint">I know my watts or units</span></span></label>
+            <label class="chip"><input type="radio" name="loadmode" value="appliances"><span class="chip-body"><span class="chip-title">Work it out for me</span><span class="chip-hint">By home type or appliances</span></span></label>
+          </div>
+          <div id="load-direct">
+            <div class="grid-2 q-sub">
+              <div>
+                <label class="label" for="loadw">Load to run at one time, watts</label>
+                <div class="field"><input id="loadw" type="number" min="50" step="50" inputmode="numeric"><span class="unit" aria-hidden="true">W</span></div>
+                <div class="quick" id="quick" role="group" aria-label="Common loads"></div>
+                <p class="hint">Everything you want on together. 1 kW is 1,000 W.</p>
+              </div>
+              <div>
+                <label class="label" for="homekwh">Electricity used a month, kWh</label>
+                <div class="field"><input id="homekwh" type="number" min="0" step="10" inputmode="numeric" placeholder="Optional"><span class="unit" aria-hidden="true">kWh</span></div>
+                <p class="hint">The units on your bill. Leave it empty and we estimate it.</p>
+              </div>
+            </div>
+            <div class="switch-row">
+              <input id="motors" type="checkbox" role="switch">
+              <label for="motors">Includes an AC, fridge or pump</label>
+            </div>
+            <div class="load-meter" id="load-meter"></div>
+          </div>
+          <div id="load-appl" hidden>
+            <p class="label q-sub" id="preset-label">Home type</p>
+            <div class="chips" id="presets" role="radiogroup" aria-labelledby="preset-label"></div>
+            <p class="hint" id="home-hint"></p>
+          </div>
         </div>
 
         <div class="q" id="q-pump" hidden>
@@ -116,7 +148,7 @@
         </div>
 
         <details class="more tune" id="tune">
-          <summary>Fine-tune appliances and numbers</summary>
+          <summary id="tune-summary">Fine-tune appliances and numbers</summary>
           <div class="more-body">
             <div id="tune-appliances">
               <div class="toolbar">

@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Products shown first | EURONET Solar System Finder</title>
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#2E3091">
+  <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700&display=swap">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body class="pick-page">
+  <header class="site-header">
+    <div class="wrap header-row">
+      <a class="logo" href="index.html" aria-label="EURONET solar system finder">
+        <img src="assets/euronet-logo.svg" alt="EURONET" width="150" height="29">
+      </a>
+      <nav class="header-links" aria-label="Site">
+        <a class="btn btn-small btn-ghost" href="index.html">Open the finder</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <div class="pick-head">
+      <h1>Products shown first</h1>
+      <p class="lead">Every product the finder can offer, with the free stock in each country. Add the ones customers should see first, put them in order, then copy the list and send it to be added to the site.</p>
+    </div>
+
+    <div class="pick-bar">
+      <div>
+        <p class="label" id="country-label">Build the list for</p>
+        <div class="chips chips-tight" id="countries" role="radiogroup" aria-labelledby="country-label"></div>
+        <p class="hint" id="country-hint"></p>
+      </div>
+    </div>
+
+    <div class="layout pick-layout">
+      <section aria-labelledby="h-cat">
+        <h2 id="h-cat" class="sr">All products</h2>
+        <div class="toolbar pick-tools">
+          <div class="seg" role="group" aria-label="Product type" id="types"></div>
+          <label class="search">
+            <span class="sr">Search products</span>
+            <input id="q" type="search" placeholder="Search products" autocomplete="off">
+          </label>
+        </div>
+        <div class="switch-row">
+          <input id="instock" type="checkbox" role="switch">
+          <label for="instock" id="instock-label">Only what is in stock</label>
+        </div>
+        <div id="catalogue"></div>
+        <p id="none" class="empty" hidden>No product matches. Try a shorter word or switch off the stock filter.</p>
+      </section>
+
+      <aside class="picked" aria-labelledby="h-picked">
+        <h2 id="h-picked">Shown first</h2>
+        <div id="picked"></div>
+        <div class="pick-out">
+          <p class="label">The list to send</p>
+          <textarea id="out" readonly rows="10" aria-label="The list to send"></textarea>
+          <div class="share-row">
+            <button type="button" class="btn btn-primary" id="copy">Copy the list</button>
+            <button type="button" class="btn btn-ghost" id="reset">Start again from the live list</button>
+          </div>
+          <p class="hint">Nothing on the site changes until this list is added to it. Stock checked <span id="stock-date"></span>.</p>
+        </div>
+      </aside>
+    </div>
+  </main>
+
+  <script src="js/catalog.js"></script>
+  <script src="js/prefer.js"></script>
+</body>
+</html>

@@ -221,5 +221,26 @@
     { id: 'dcpctl', img: media('dc-submersible-pump-controller.webp'), type: 'ctl', name: 'DC Submersible Pump Controller', url: AGRI + 'dc-submersible-pump-controller', match: ['^DC SUBMERSIBLE PUMP CONTROLLER'] }
   ];
 
-  return { CONTROLLERS: CONTROLLERS, DC_PUMPS: DC_PUMPS, INVERTERS: INVERTERS, BATTERIES: BATTERIES, PANELS: PANELS, ACCESSORIES: ACCESSORIES };
+  /* ---------- Products we want shown first ----------
+   * Set by EURONET only. Customers never see or change this list.
+   * Put what should come first at the top of each list. An entry is a product id from the lists
+   * above ('rsz65'), a whole inverter series ('RSZ Series') or a battery type ('lfp', 'gel',
+   * 'tubular'). Stock still decides what can be offered today. Among the systems that do the job,
+   * the ones built on these products are shown first. Empty lists change nothing.
+   * The first three lists apply to every country. A country's own list (ae, sa, ng), when it has
+   * entries, replaces the general one for that group in that country.
+   * prefer.html builds this block: pick the products there, copy the list, paste it here.
+   */
+  var PREFERRED = {
+    inverters: [],
+    batteries: [],
+    panels: [],
+    ae: { inverters: [], batteries: [], panels: [] },
+    sa: { inverters: [], batteries: [], panels: [] },
+    ng: { inverters: [], batteries: [], panels: [] },
+    // how hard the preference pulls: points for the first entry, less for each one after it
+    weight: { first: 25, step: 3, floor: 5 }
+  };
+
+  return { CONTROLLERS: CONTROLLERS, DC_PUMPS: DC_PUMPS, INVERTERS: INVERTERS, BATTERIES: BATTERIES, PANELS: PANELS, ACCESSORIES: ACCESSORIES, PREFERRED: PREFERRED };
 });

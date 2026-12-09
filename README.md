@@ -1,6 +1,6 @@
 # EURONET Solar System Finder
 
-Answer three questions and get the best EURONET solar system **from what is in stock** in your country, with the inverter, batteries, panels and a fitting kit, ready to quote on WhatsApp or email.
+Enter your load, or pick a home type, and get the best EURONET solar system **from what is in stock** in your country, with the inverter, batteries, panels and a fitting kit, ready to quote on WhatsApp or email.
 
 Plain HTML, CSS and JavaScript. No build step, so it runs on GitHub Pages as it is.
 
@@ -8,7 +8,7 @@ Plain HTML, CSS and JavaScript. No build step, so it runs on GitHub Pages as it 
 
 | Goal | What it builds |
 | --- | --- |
-| Power backup with solar | Hybrid or off-grid inverter, battery bank on the inverter's voltage, panels. Without panels it can also use LF backup inverters |
+| Power backup with solar | Sized from the load the customer types in (watts, and monthly kWh if they have the bill) or from a home type and appliance list. Hybrid or off-grid inverter, battery bank on the inverter's voltage, panels. Without panels it can also use LF backup inverters |
 | Cut my electricity bill | Grid-tied PV inverter (5 to 120 kW) and panels, no battery |
 | No grid at all | Inverter, battery and enough panels for the whole day |
 | Solar water pump | Existing AC motor (pump drive by HP, panels at 1.5 times the motor power), DC borewell pump by well depth, or DC surface pump by outlet size |
@@ -19,6 +19,18 @@ The catalogue (`js/catalog.js`) holds 52 inverters and storage cabinets (A, Shar
 ## How it picks
 
 For the chosen country it builds every inverter, battery and panel combination the stock allows, keeps the ones that carry the running load and motor start, hold the backup energy on the right battery voltage and reach the solar goal, then scores them on fit, lithium life, stock depth and part count. The best one is shown first, with up to two alternatives (lead-acid battery version, outdoor IP65 version). If a part is short it says which other EURONET company holds it, and for short panels it offers a ready-now mix on a second solar input, a one-model swap, or shipping from another location. When stock forces a different answer it also shows our first choice, to order. If nothing in stock fits, it proposes items to order.
+
+## Load entry
+
+For the three home goals the customer types the load they want to run at one time, in watts. Monthly kWh from the bill is optional. Without it a day is taken as 7 hours of that load. If the load includes an AC, fridge or pump, the motor start adds half the load for a moment, up to 3.3 kW, and modified sine inverters are left out. The battery is sized on 80% of the load as the average during a cut. These figures sit in `ASSUMPTIONS` in `js/data.js`. "Work it out for me" switches to the home types and the appliance list.
+
+## Products shown first
+
+`PREFERRED` at the bottom of `js/catalog.js` is the list of products EURONET wants shown first. It is edited in the code only, so customers never see or change it. Put the favourite at the top of each list. An entry is a product id (`rsz65`), a whole inverter series (`RSZ Series`) or a battery type (`lfp`, `gel`, `tubular`). Stock still decides what can be offered today, and a preferred product is never forced in when it cannot carry the load. Among the systems that do the job, the ones built on preferred products come first. `weight` sets how hard the preference pulls. Empty lists change nothing.
+
+The first three lists apply to every country. A country's own list (`ae`, `sa`, `ng`), when it has entries, replaces the general one for that group in that country.
+
+`prefer.html` is the picker for this list. It shows every inverter, battery and panel by category with the free stock in the UAE, KSA and Nigeria. Choose a country, press Show first on the products, put them in order and press Copy the list. It changes nothing by itself. Paste the copied block over `PREFERRED` in `js/catalog.js`, run the tests and push.
 
 ## Stock
 
@@ -37,7 +49,7 @@ node tests/engine.test.mjs
 node tests/show.mjs ae,sa,ng backup,off,grid,pump
 ```
 
-The first runs about 400 checks across every country, goal, home type, backup length and pump size. The second prints what each case would be sold.
+The first runs about 730 checks across every country, goal, home type, typed-in load, backup length and pump size, plus the preferred-product ordering. The second prints what each case would be sold.
 
 ## Notes
 

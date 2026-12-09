@@ -15,7 +15,37 @@
     return null;
   }
 
+  /* ---------- preferred products ----------
+   * data.PREFERRED lists what EURONET wants shown first, best first. An entry is a product id,
+   * an inverter series or a battery chemistry. Among systems that do the job from stock, the
+   * ones built on preferred products score higher. */
+  function prefRank(data, group, item) {
+    var list = (data.PREFERRED && data.PREFERRED[group]) || [];
+    for (var i = 0; i < list.length; i++) if (list[i] === item.id || list[i] === item.series || list[i] === item.chem) return i;
+    return -1;
+  }
+  function prefBonus(data, group, item) {
+    var r = prefRank(data, group, item);
+    if (r < 0) return 0;
+    var w = (data.PREFERRED && data.PREFERRED.weight) || {};
+    var first = w.first == null ? 25 : w.first, step = w.step == null ? 3 : w.step, floor = w.floor == null ? 5 : w.floor;
+    return Math.max(floor, first - r * step);
+  }
+
   /* ---------- load ---------- */
+  // the customer typed the load and the consumption instead of picking appliances
+  function directLoad(opts, A) {
+    var runW = opts.loadW;
+    var extra = opts.motors === false ? 0 : Math.min(runW * (A.directStartAllowance - 1), A.directStartMaxW);
+    var known = opts.dailyKWh > 0;
+    return {
+      count: 1, items: [], simult: 1, direct: true, estimatedDaily: !known, motors: opts.motors !== false,
+      connectedW: runW, runW: runW, avgW: runW * A.directAvgShare, heavyW: 0,
+      surgeExtraW: extra, surgeFrom: extra ? { id: 'motor', name: 'Motor start', surge: 3 } : null, peakW: runW + extra,
+      dailyWh: known ? opts.dailyKWh * 1000 : runW * A.directDailyHours
+    };
+  }
+
   function computeLoad(qty, data, simult) {
     var s = simult > 0 ? simult : 1;
     var connectedW = 0, avgBase = 0, dailyWh = 0, surgeExtraW = 0, surgeFrom = null, count = 0, heavyW = 0;
@@ -79,9 +109,13 @@
       var cand = { panel: p, count: n, capped: want > maxN, short: short, kWp: n * p.wp / 1000, over: n * p.wp - needW };
       if (!best) { best = cand; return; }
       var a = cand, b = best;
-      // fully stocked first, then fewer missing, then closest above the target, then bigger panels
+      var ra = prefRank(data, 'panels', a.panel), rb = prefRank(data, 'panels', b.panel);
+      if (ra < 0) ra = 1e9;
+      if (rb < 0) rb = 1e9;
+      // fully stocked first, then fewer missing, then our preferred panel, then closest above the target, then bigger panels
       var better = (a.short === 0) !== (b.short === 0) ? a.short === 0
         : a.short !== b.short ? a.short < b.short
+        : ra !== rb ? ra < rb
         : Math.abs(a.over) !== Math.abs(b.over) ? (a.over >= 0) !== (b.over >= 0) ? a.over >= 0 : Math.abs(a.over) < Math.abs(b.over)
         : a.panel.wp > b.panel.wp;
       if (better) best = cand;
@@ -216,6 +250,10 @@
     s -= sys.kitShort.length;
     s += depth(have(sys.inverter.item.id));
     if (sys.battery && !sys.battery.builtIn) s += depth(have(sys.battery.model.id) / sys.battery.units);
+    var pref = prefBonus(data, 'inverters', sys.inverter.item);
+    if (sys.battery && !sys.battery.builtIn) pref += prefBonus(data, 'batteries', sys.battery.model);
+    sys.preferred = pref > 0;
+    s += pref;
     sys.score = s;
     return sys;
   }
@@ -482,8 +520,17 @@
     return a && b && a.inverter.item.id === b.inverter.item.id && a.inverter.units === b.inverter.units && (a.battery ? a.battery.model.id : '') === (b.battery ? b.battery.model.id : '');
   }
 
+  // the preferred lists for one country: its own list where it has one, else the general list
+  function preferredFor(P, region) {
+    if (!P) return null;
+    var own = P[region] || {}, out = { weight: P.weight };
+    ['inverters', 'batteries', 'panels'].forEach(function (g) { out[g] = own[g] && own[g].length ? own[g] : P[g] || []; });
+    return out;
+  }
+
   function recommend(qty, opts, data, stock) {
     var A = data.ASSUMPTIONS;
+    data = Object.assign({}, data, { PREFERRED: preferredFor(data.PREFERRED, opts.region || 'ae') });
     var have = stockFn(stock, opts.region || 'ae');
     var o = {
       goal: opts.goal || 'backup', backupHours: opts.backupHours, solar: opts.solar, coverage: opts.coverage,
@@ -495,7 +542,8 @@
       var runW = Math.max(1, (opts.peakKW || 0) * 1000);
       load = { count: 1, items: [], simult: 1, connectedW: runW, runW: runW, avgW: runW * A.bizAvgShare, heavyW: 0,
         surgeExtraW: runW * (A.bizStartAllowance - 1), surgeFrom: null, peakW: runW * A.bizStartAllowance, dailyWh: (opts.monthlyKWh || 0) * 1000 / 30 };
-    } else load = computeLoad(qty, data, opts.simult);
+    } else if (o.goal !== 'pump' && opts.loadW > 0) load = directLoad(opts, A);
+    else load = computeLoad(qty, data, opts.simult);
     var res = { load: load, goal: o.goal, opts: o, best: null, alternatives: [], expert: false, fromStock: true, firstChoice: null };
     if (o.goal === 'biz') {
       if (!(opts.peakKW > 0) || !(opts.monthlyKWh > 0)) return res;
@@ -539,5 +587,5 @@
     return res;
   }
 
-  return { computeLoad: computeLoad, recommend: recommend, byId: byId, bankFor: bankFor };
+  return { computeLoad: computeLoad, directLoad: directLoad, recommend: recommend, byId: byId, bankFor: bankFor };
 });
