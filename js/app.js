@@ -7,6 +7,7 @@
   var A = D.ASSUMPTIONS;
   var STORE = 'euronet-finder-v3';
   var MAXQ = 30;
+  var MAXOWN = 10;
   var STOCK = null;
 
   function $(s, r) { return (r || document).querySelector(s); }
@@ -25,10 +26,10 @@
   /* ---------- state ---------- */
   function defaults() {
     return { goal: 'backup', loadMode: 'appliances', loadW: 2000, homeKWh: 0, motors: true, preset: 'custom', qty: {}, region: 'ae', duration: 'short', hours: 3,
-      solar: true, coverage: 0.4, psh: 5.5, simult: 0.8, pumpHp: 3, pumpType: 'ac', depthM: 40, outletIn: 3, monthlyKWh: 25000, peakKW: 80, bizMode: 'hybrid', custom: {}, view: 0, all: false, search: '' };
+      solar: true, coverage: 0.4, psh: 5.5, simult: 0.8, pumpHp: 3, pumpType: 'ac', depthM: 40, outletIn: 3, monthlyKWh: 25000, peakKW: 80, bizMode: 'hybrid', custom: {}, own: [], view: 0, all: false, search: '' };
   }
   var state = defaults();
-  var KEEP = ['goal', 'loadMode', 'loadW', 'homeKWh', 'motors', 'preset', 'qty', 'region', 'duration', 'hours', 'solar', 'coverage', 'psh', 'simult', 'pumpHp', 'pumpType', 'depthM', 'outletIn', 'monthlyKWh', 'peakKW', 'bizMode', 'custom'];
+  var KEEP = ['goal', 'loadMode', 'loadW', 'homeKWh', 'motors', 'preset', 'qty', 'region', 'duration', 'hours', 'solar', 'coverage', 'psh', 'simult', 'pumpHp', 'pumpType', 'depthM', 'outletIn', 'monthlyKWh', 'peakKW', 'bizMode', 'custom', 'own'];
 
   function sanitize(src) {
     var s = defaults();
@@ -37,9 +38,12 @@
     if (+src.loadW > 0) s.loadW = clamp(Math.round(+src.loadW), 50, 200000);
     if (+src.homeKWh > 0) s.homeKWh = clamp(Math.round(+src.homeKWh), 1, 100000);
     if (typeof src.motors === 'boolean') s.motors = src.motors;
+    if (Array.isArray(src.own)) src.own.slice(0, MAXOWN).forEach(function (o, i) {
+      if (o && +o.w > 0) s.own.push({ id: 'own' + (i + 1), name: String(o.name || 'My device').slice(0, 30), w: clamp(Math.round(+o.w), 1, 20000), hrs: clamp(Math.round((+o.hrs || 1) * 10) / 10, 0.1, 24) });
+    });
     if (src.qty && typeof src.qty === 'object') {
       s.qty = {};
-      D.APPLIANCES.forEach(function (a) { var n = Math.floor(Number(src.qty[a.id])); if (n > 0) s.qty[a.id] = Math.min(n, MAXQ); });
+      D.APPLIANCES.concat(s.own).forEach(function (a) { var n = Math.floor(Number(src.qty[a.id])); if (n > 0) s.qty[a.id] = Math.min(n, MAXQ); });
     }
     if (src.custom && typeof src.custom === 'object') {
       D.APPLIANCES.forEach(function (a) {
@@ -81,8 +85,10 @@
 
   // the appliance list with the watts and hours the customer changed
   function AD() {
-    if (!Object.keys(state.custom).length) return D;
-    return Object.assign({}, D, { APPLIANCES: D.APPLIANCES.map(function (a) { return state.custom[a.id] ? Object.assign({}, a, state.custom[a.id]) : a; }) });
+    if (!Object.keys(state.custom).length && !state.own.length) return D;
+    return Object.assign({}, D, { APPLIANCES: D.APPLIANCES.map(function (a) { return state.custom[a.id] ? Object.assign({}, a, state.custom[a.id]) : a; })
+      // a device the customer typed in: taken as a plain load with no motor start
+      .concat(state.own.map(function (o) { return { id: o.id, own: true, cat: 'home', name: o.name, note: '', w: o.w, surge: 1, duty: 1, hrs: o.hrs, kw: '' }; })) });
   }
   function region() { return byId(D.REGIONS, state.region); }
   function pump() { return D.PUMPS.filter(function (p) { return p.hp === state.pumpHp; })[0]; }
@@ -150,6 +156,7 @@
     shop: '<path d="M4 9.5l1.5-5h13l1.5 5"/><path d="M5 9.5V20h14V9.5"/><path d="M4 9.5h16M10 20v-5.5h4V20"/>'
   };
   function matches(a) {
+    if (a.own) return false;
     var q = state.search.trim().toLowerCase();
     if (q) return (a.name + ' ' + a.note + ' ' + a.kw).toLowerCase().indexOf(q) > -1;
     return state.all || state.qty[a.id] > 0 || POPULAR.indexOf(a.id) > -1;
@@ -167,11 +174,13 @@
     $('#no-match').hidden = items.length > 0;
     var more = $('#show-all');
     more.hidden = !!state.search.trim();
-    more.textContent = state.all ? 'Show the common ones only' : 'Show all ' + list.length + ' appliances';
+    more.textContent = state.all ? 'Show the common ones only' : 'Show all ' + D.APPLIANCES.length + ' appliances';
+    $('#add-own').disabled = state.own.length >= MAXOWN;
+    $('#clear-all').hidden = !Object.keys(state.qty).length;
     var mine = list.filter(function (a) { return state.qty[a.id] > 0; });
     $('#mylist').innerHTML = !mine.length ? '' : '<div class="mylist"><div class="ml-head"><span>Your appliances</span><span>How many</span><span>Watts each</span><span>Hours a day</span><span></span></div>' + mine.map(function (a) {
       var n = state.qty[a.id];
-      return '<div class="ml-row"><span class="ml-name">' + esc(a.name) + '</span>' +
+      return '<div class="ml-row">' + (a.own ? '<label class="ml-name"><span class="sr">Device name</span><input type="text" maxlength="30" data-cn="' + a.id + '" value="' + esc(a.name) + '"></label>' : '<span class="ml-name">' + esc(a.name) + '</span>') +
         '<div class="qty"><button type="button" data-act="dec" data-id="' + a.id + '" aria-label="Fewer ' + esc(a.name) + '">&minus;</button><span class="n">' + n + '</span><button type="button" data-act="inc" data-id="' + a.id + '" aria-label="More ' + esc(a.name) + '"' + (n >= MAXQ ? ' disabled' : '') + '>+</button></div>' +
         '<label class="ml-f"><span>Watts each</span><input type="number" min="1" max="20000" step="1" inputmode="numeric" data-cw="' + a.id + '" value="' + a.w + '"></label>' +
         '<label class="ml-f"><span>Hours a day</span><input type="number" min="0.1" max="24" step="0.5" inputmode="decimal" data-ch="' + a.id + '" value="' + a.hrs + '"></label>' +
@@ -184,7 +193,7 @@
   }
   function setQty(id, n) {
     n = clamp(n, 0, MAXQ);
-    if (n) state.qty[id] = n; else delete state.qty[id];
+    if (n) state.qty[id] = n; else { delete state.qty[id]; state.own = state.own.filter(function (o) { return o.id !== id; }); }
     renderAppliances();
     changed();
   }
@@ -194,10 +203,10 @@
     return short ? '<span class="chip-stock order">' + (short < need ? 'Part to order' : 'To order') + '</span>' : '';
   }
 
-  function partRow(role, item, qtyLine, need, short, why) {
+  function partRow(role, item, qtyLine, need, short, why, extra) {
     return '<li class="prod"><div class="ph"><img src="' + esc(item.img) + '" alt="" loading="lazy" width="76" height="76"></div><div>' +
       '<span class="role">' + esc(role) + '</span><a class="pn" href="' + esc(item.url) + '" target="_blank" rel="noopener">' + esc(item.name) + '</a>' +
-      '<p class="pq">' + qtyLine + '</p>' + (why ? '<p class="why-pick"><b>Why this one</b> ' + esc(why) + '</p>' : '') + stockChip(item, need, short) + '</div></li>';
+      '<p class="pq">' + qtyLine + '</p>' + (why ? '<p class="why-pick"><b>Why this one</b> ' + esc(why) + '</p>' : '') + (extra || '') + stockChip(item, need, short) + '</div></li>';
   }
 
   function short(name) { return name.replace(/ Hybrid Inverter| Off Grid Inverter| Inverter/i, '').replace(/^Hybrid /, '').replace(/ Series/, ''); }
@@ -280,7 +289,8 @@
     if (sys.battery && !sys.battery.builtIn) {
       var b = sys.battery, m = b.model;
       var wiring = m.chem === 'hv' ? (b.units > 1 ? b.units + ' packs in parallel' : 'single pack') + ' on ' + m.v + ' V' : m.chem === 'lfp' ? (b.units > 1 ? b.units + ' in parallel' : 'single unit') : b.parallel + (b.parallel > 1 ? ' strings' : ' string') + ' of ' + b.series + ' for ' + b.busV + ' V';
-      html += partRow('Battery', m, '<b>' + b.units + ' &times;</b> ' + wiring + ' &middot; ' + kwh(b.totalKWh) + ' total, ' + kwh(b.usableKWh) + ' usable', b.units, b.short, whyBat);
+      html += partRow('Battery', m, '<b>' + b.units + ' &times;</b> ' + wiring + ' &middot; ' + kwh(b.totalKWh) + ' total, ' + kwh(b.usableKWh) + ' usable', b.units, b.short, whyBat,
+        home && state.view === 0 ? '<div class="bat-adj" role="group" aria-label="Battery size"><button type="button" data-bat="-1" aria-label="Smaller battery">&minus;</button><span>Battery size</span><button type="button" data-bat="1" aria-label="Bigger battery">+</button></div>' : '');
     }
     if (sys.controllers) html += partRow('Charge controller', sys.controllers.item, '<b>' + sys.controllers.units + ' &times; ' + sys.controllers.item.amps + ' A MPPT</b> &middot; carries up to ' + pw(sys.controllers.capW) + ' of panels on ' + sys.inverter.item.busV + ' V', sys.controllers.units, sys.controllers.short);
     if (sys.pv) html += partRow('Solar panels', sys.pv.panel, '<b>' + sys.pv.count + ' &times; ' + sys.pv.panel.wp + ' W</b> &middot; ' + nd(sys.pv.kWp, 2) + ' kWp &middot; about ' + n0(sys.pv.areaM2) + ' m&sup2; of roof', sys.pv.count, sys.pv.short, whyPv);
@@ -362,6 +372,24 @@
   function wiringHtml(sys, res) {
     var d = diagram(sys, res);
     return d ? '<details class="kit wiring"><summary>How the parts connect</summary>' + d + '</details>' : '';
+  }
+
+  // the next battery size up or down: move the backup hours until the best system holds more, or less, energy
+  function stepBattery(dir) {
+    var was = state.hours, cur = current && current.best && current.best.battery;
+    if (!cur) return;
+    for (var h = was + dir; h >= 1 && h <= 24; h += dir) {
+      state.hours = h;
+      var b = result().best;
+      if (b && b.battery && (dir > 0 ? b.battery.totalKWh > cur.totalKWh : b.battery.totalKWh < cur.totalKWh)) {
+        state.duration = 'custom'; $$('input[name="duration"]').forEach(function (r) { r.checked = false; });
+        save(); syncControls(); renderAnswer();
+        var again = $('[data-bat="' + dir + '"]'); if (again) again.focus();
+        return;
+      }
+    }
+    state.hours = was;
+    var stop = $('[data-bat="' + dir + '"]'); if (stop) { stop.disabled = true; stop.title = dir > 0 ? 'This is the biggest battery we size online' : 'This is the smallest battery for your load'; }
   }
 
   var current = null;
@@ -462,6 +490,15 @@
     else if (t.id === 'solar') { state.solar = t.checked; changed(); }
     else if (t.id === 'hours') { state.duration = 'custom'; $$('input[name="duration"]').forEach(function (r) { r.checked = false; }); changed(); }
     else if (t.id === 'coverage') changed();
+    else if (t.dataset.cn || ((t.dataset.cw || t.dataset.ch) && /^own/.test(t.dataset.cw || t.dataset.ch))) {
+      var oid = t.dataset.cn || t.dataset.cw || t.dataset.ch, dev = state.own.filter(function (o) { return o.id === oid; })[0];
+      if (dev) {
+        if (t.dataset.cn) dev.name = t.value.trim().slice(0, 30) || 'My device';
+        else if (t.dataset.cw) dev.w = clamp(Math.round(+t.value || 0), 1, 20000);
+        else dev.hrs = clamp(Math.round((+t.value || 0) * 10) / 10, 0.1, 24);
+        renderAppliances(); changed();
+      }
+    }
     else if (t.dataset.cw || t.dataset.ch) {
       var cid = t.dataset.cw || t.dataset.ch, base = byId(D.APPLIANCES, cid), c = Object.assign({}, state.custom[cid]);
       if (t.dataset.cw) { var w = clamp(Math.round(+t.value || 0), 1, 20000); if (+t.value > 0 && w !== base.w) c.w = w; else delete c.w; }
@@ -489,6 +526,16 @@
     var rm = e.target.closest('[data-rm]');
     if (rm) { setQty(rm.dataset.rm, 0); return; }
     if (e.target.id === 'show-all') { state.all = !state.all; renderAppliances(); return; }
+    if (e.target.id === 'add-own') {
+      var k = 1; while (state.own.some(function (o) { return o.id === 'own' + k; })) k++;
+      state.own.push({ id: 'own' + k, name: 'My device', w: 100, hrs: 4 }); state.qty['own' + k] = 1;
+      renderAppliances(); changed();
+      var nameBox = $('[data-cn="own' + k + '"]'); if (nameBox) { nameBox.focus(); nameBox.select(); }
+      return;
+    }
+    if (e.target.id === 'clear-all') { state.qty = {}; state.own = []; state.custom = {}; renderAppliances(); changed(); return; }
+    var bat = e.target.closest('[data-bat]');
+    if (bat && !bat.disabled) { stepBattery(+bat.dataset.bat); return; }
     var v = e.target.closest('[data-view]');
     if (v) { state.view = +v.dataset.view; renderAnswer(); $('#answer').scrollIntoView({ block: 'start' }); return; }
     if (e.target.id === 'copy-link') {

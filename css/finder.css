@@ -59,7 +59,6 @@
 .tile-n { position: absolute; top: -8px; right: -6px; min-width: 26px; height: 26px; padding: 0 7px; border-radius: 99px; background: var(--indigo); color: #fff; font-size: 12.5px; font-weight: 700; display: grid; place-items: center; pointer-events: none; font-variant-numeric: tabular-nums; animation: pop .25s cubic-bezier(.2, .8, .2, 1) both; }
 .tile-less { position: absolute; top: -8px; left: -6px; width: 32px; height: 32px; border-radius: 50%; border: 1.5px solid var(--indigo); background: #fff; color: var(--indigo); font-size: 20px; line-height: 1; padding: 0 0 2px; display: grid; place-items: center; }
 .tile-less:hover { background: var(--indigo); color: #fff; }
-#show-all { margin-top: 14px; }
 
 /* the picked appliances, with watts and hours open to change */
 .mylist { margin-top: 20px; border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
@@ -130,3 +129,17 @@ body.at-answer .jump { transform: translateY(110%); }
 .why-pick b { display: block; font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--indigo); }
 .answer-tag { margin-top: 0; }
 .answer .how { box-shadow: none; border-radius: 12px; margin-top: 14px; }
+
+/* show all, add your own, clear all */
+.appl-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+.btn-quiet { background: transparent; color: var(--muted); margin-left: auto; }
+.btn-quiet:hover { color: var(--hot); background: var(--bg); }
+.ml-name input { width: 100%; min-height: 44px; padding: 0 12px; border: 1.5px solid var(--line); border-radius: 12px; background: #fff; font-weight: 600; font-size: 14px; }
+.ml-name input:focus { border-color: var(--indigo); outline: none; box-shadow: 0 0 0 3px var(--indigo-100); }
+
+/* battery size up or down, on the battery card */
+.bat-adj { display: inline-flex; align-items: center; gap: 10px; margin-top: 10px; padding: 4px; border: 1.5px solid var(--line); border-radius: 12px; }
+.bat-adj span { font-size: 12.5px; font-weight: 700; }
+.bat-adj button { width: 40px; height: 40px; border: 0; border-radius: 9px; background: var(--indigo-50); color: var(--indigo); font-size: 20px; line-height: 1; padding: 0; }
+.bat-adj button:hover:not(:disabled) { background: var(--indigo); color: #fff; }
+.bat-adj button:disabled { opacity: .35; cursor: not-allowed; }
