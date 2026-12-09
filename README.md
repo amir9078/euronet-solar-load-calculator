@@ -22,7 +22,20 @@ For the chosen country it builds every inverter, battery and panel combination t
 
 ## Load entry
 
-For the three home goals the customer types the load they want to run at one time, in watts. Monthly kWh from the bill is optional. Without it a day is taken as 7 hours of that load. If the load includes an AC, fridge or pump, the motor start adds half the load for a moment, up to 3.3 kW, and modified sine inverters are left out. The battery is sized on 80% of the load as the average during a cut. These figures sit in `ASSUMPTIONS` in `js/data.js`. "Work it out for me" switches to the home types and the appliance list.
+For the three home goals the customer types the load they want to run at one time, in watts. Monthly kWh from the bill is optional. "Work it out for me" switches to the home types and the appliance list.
+
+## The sums
+
+All figures sit in `ASSUMPTIONS` in `js/data.js`. `tests/engine.test.mjs` works two cases by hand.
+
+- **Running load.** The typed watts, or for appliances the connected watts times the share that runs together.
+- **Motor start.** With an AC, fridge or pump in a typed load, the biggest motor could be the whole load and starts at 2.5 times its running power, so the start adds 1.5 times the load, up to 3.3 kW (a 2 ton AC). For appliances it is the largest single start in the list.
+- **Inverter.** Running load within 80% of the rating (95% at most, flagged as close to the limit) and the start within the published surge rating, or within the rating when no surge is published.
+- **Daily use.** Monthly kWh divided by 30. Without a bill, 7 hours of a typed load, or each appliance's watts times duty times hours.
+- **Backup energy.** Draw times hours. The draw is the average load, but a cut cannot use more than the whole day does, so a long cut is sized on the day's use spread over it.
+- **Battery.** Backup energy, divided by 92% inverter efficiency, divided by usable depth (90% lithium, 50% lead-acid), plus 15% reserve. The bank is units times volts times amp-hours, on the inverter's own battery voltage, and must deliver the running power.
+- **Backup time shown.** Usable energy times 92%, divided by the draw. When the draw is below the full load, the time with the full load on is shown beside it.
+- **Solar.** Target share of daily use, divided by peak sun hours times a 75% performance ratio, gives the array watts. Yield is kWp times sun hours times 75%. With no grid the array is 20% bigger, and a system whose panels cannot make the whole day is ranked far down.
 
 ## Products shown first
 

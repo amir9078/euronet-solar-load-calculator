@@ -143,9 +143,9 @@
       stockCap: 50,         // published stock is capped here
       bizAvgShare: 0.6,     // business backup energy uses 60% of the highest load on average
       bizStartAllowance: 1.25, // motor starts on top of the highest load
-      directAvgShare: 0.8,       // a typed-in load: the battery carries 80% of it on average, as the home types do
-      directStartAllowance: 1.5, // a typed-in load with a motor: the start adds half the load for a moment
-      directStartMaxW: 3300,     // but no more than a 2 ton AC starting
+      directStartAllowance: 2.5, // a typed-in load with a motor: the biggest motor could be the whole load, and starts at 2.5 times
+      directStartMaxW: 3300,     // but the extra is no more than a 2 ton AC starting
+      offGridPvMargin: 1.2,      // with no grid the array is 20% bigger, for battery losses and a weaker day
       directDailyHours: 7        // a typed-in load with no bill figure: a day uses about 7 hours of it
     }
   };

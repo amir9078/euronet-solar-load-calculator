@@ -181,7 +181,8 @@ test('empty selection gives no system, huge load asks for an engineer', () => {
 test('typed-in load worked by hand', () => {
   const A = data.ASSUMPTIONS;
   const l = engine.directLoad({ loadW: 2000, dailyKWh: 0, motors: true }, A);
-  near(l.runW, 2000, 0.01); near(l.peakW, 3000, 0.01); near(l.avgW, 1600, 0.01); near(l.dailyWh, 14000, 0.01);
+  near(l.runW, 2000, 0.01); near(l.peakW, 5000, 0.01, 'start adds 1.5 times the load'); near(l.avgW, 2000, 0.01); near(l.dailyWh, 14000, 0.01);
+  near(engine.directLoad({ loadW: 500, motors: true }, A).peakW, 1250, 0.01, 'small load, motor start');
   const big = engine.directLoad({ loadW: 12000, dailyKWh: 40, motors: true }, A);
   near(big.peakW, 15300, 0.01, 'start allowance is capped'); near(big.dailyWh, 40000, 0.01, 'bill figure wins');
   near(engine.directLoad({ loadW: 800, motors: false }, A).peakW, 800, 0.01, 'no motors, no start');
@@ -202,6 +203,41 @@ test('typed load: modified sine only when there are no motors', () => {
   const res = engine.recommend({}, { goal: 'backup', region: 'ae', backupHours: 3, solar: false, coverage: 0, psh: 5.5, loadW: 600, motors: true }, data, stock);
   for (const s of [res.best, ...res.alternatives]) assert.notEqual(s.inverter.item.kind, 'mf');
   assert.equal(engine.recommend({}, { goal: 'backup', region: 'ae', backupHours: 3, solar: true, coverage: 0.4, psh: 5.5, loadW: 60000 }, data, stock).expert, true);
+});
+
+// the sums a customer could check with a calculator
+test('backup worked by hand: 2 kW for 3 hours', () => {
+  const o = { goal: 'backup', region: 'ae', backupHours: 3, solar: true, coverage: 0.4, psh: 5.5, loadW: 2000, motors: true };
+  const res = engine.recommend({}, o, data, stock), s = res.best, b = s.battery;
+  near(res.load.backupW, 2000, 0.01, 'short cut is sized on the full load');
+  // 2000 W x 3 h = 6000 Wh at the socket, / 0.92 inverter = 6522 Wh from the battery, / 0.9 depth x 1.15 reserve = 8333 Wh
+  near(b.needKWh, 2000 * 3 / 0.92 / b.model.dod * 1.15 / 1000, 1e-6, 'battery size asked for');
+  if (b.model.chem === 'lfp') near(b.needKWh, 8.333, 0.001);
+  assert.ok(b.totalKWh + 1e-9 >= b.needKWh, 'bank holds it');
+  near(b.totalKWh, b.units * b.model.v * b.model.ah / 1000, 1e-6, 'bank energy is units x volts x amp-hours');
+  near(b.usableKWh, b.totalKWh * b.model.dod, 1e-6, 'usable is the depth of discharge');
+  near(b.runtimeH, b.usableKWh * 1000 * 0.92 / 2000, 1e-6, 'hours = usable x inverter efficiency / load');
+  assert.ok(b.runtimeH >= 3 * 1.15 - 1e-6, 'the 15% reserve shows as extra time');
+  const inv = s.inverter.item, u = s.inverter.units;
+  assert.ok(2000 <= inv.ratedW * u * 0.95 && 5000 <= (inv.surgeW || inv.ratedW) * u, 'inverter carries the load and the 5 kW start');
+  // solar: 40% of 14 kWh a day, / (5.5 sun hours x 0.75) = 1358 W of panels
+  const needW = 0.4 * 14000 / (5.5 * 0.75);
+  near(needW, 1357.6, 0.1);
+  assert.ok(s.pv.kWp * 1000 >= needW - 1e-6 || s.pv.capped, 'array reaches the target');
+  near(s.pv.yieldKWh, s.pv.kWp * 5.5 * 0.75, 1e-6, 'yield = kWp x sun hours x performance ratio');
+});
+test('a long cut is sized on the day of use, not on full load every hour', () => {
+  const o = { goal: 'off', region: 'ae', backupHours: 14, solar: true, coverage: 1, psh: 5.5, loadW: 2000, dailyKWh: 12, motors: true };
+  const res = engine.recommend({}, o, data, stock), b = res.best.battery;
+  near(res.load.backupW, 12000 / 14, 0.01, '12 kWh over 14 hours');
+  near(b.needKWh, 12 / 0.92 / b.model.dod * 1.15, 1e-6, 'the battery holds the day');
+  assert.ok(b.runtimeH >= 14 - 1e-6);
+  // no grid: the array aims 20% above the day
+  const needW = 12000 / (5.5 * 0.75) * 1.2;
+  assert.ok(res.best.pv.kWp * 1000 >= needW - 1e-6 || res.best.pv.capped, 'off-grid margin');
+  assert.ok(res.best.pv.coverage >= 1 - 1e-9, 'with no grid the panels make the whole day');
+  const home = engine.recommend(P.p2, { goal: 'backup', region: 'ae', backupHours: 14, solar: true, coverage: 1, psh: 5.5, simult: 0.8 }, data, stock);
+  near(home.load.backupW, home.load.dailyWh / 14, 0.01, 'same rule for the home types');
 });
 
 // products EURONET wants shown first

@@ -277,14 +277,20 @@
     return '<div class="diagram">' + s + '</svg></div>';
   }
 
+  // backup time in words: at the draw the battery was sized on, and with the whole load on when that is shorter
+  function backupWords(sys, L) {
+    var full = sys.battery.usableKWh * 1000 * A.invEff / L.runW;
+    return full >= sys.battery.runtimeH * 0.97 ? null : { normal: hrs(sys.battery.runtimeH), full: hrs(full) };
+  }
   function headline(sys, res) {
     var L = res.load;
+    var bw = sys.battery && sys.goal !== 'pump' ? backupWords(sys, L) : null;
     if (sys.dcPump) return sys.inverter.item.type === 'sub' ? 'A DC borewell pump rated to ' + sys.inverter.item.head + ' m of head for your ' + state.depthM + ' m well. It runs straight from solar panels, no battery.' : 'A ' + sys.inverter.item.outlet + ' inch DC surface pump that runs straight from solar panels, no battery.';
     if (sys.goal === 'pump') return 'Runs a ' + state.pumpHp + ' HP pump straight from the sun through the day. No battery needed.';
     if (sys.goal === 'biz' && sys.bizMode === 'grid') return 'A ' + nd(sys.pv.kWp, 0) + ' kWp plant making about ' + kwh(sys.pv.yieldKWh) + ' a day, around ' + pct(sys.pv.coverage) + ' of what the site uses.';
-    if (sys.goal === 'biz') return 'Carries your ' + pw(L.runW) + ' site for about ' + hrs(sys.battery.runtimeH) + ' on ' + kwh(sys.battery.totalKWh) + ' of storage, with ' + nd(sys.pv.kWp, 0) + ' kWp of solar making about ' + kwh(sys.pv.yieldKWh) + ' a day.';
+    if (sys.goal === 'biz') return (bw ? 'Carries your site for about ' + bw.normal + ' of normal running, or ' + bw.full + ' with the full ' + pw(L.runW) + ' on, from ' : 'Carries your ' + pw(L.runW) + ' site for about ' + hrs(sys.battery.runtimeH) + ' on ') + kwh(sys.battery.totalKWh) + ' of storage, with ' + nd(sys.pv.kWp, 0) + ' kWp of solar making about ' + kwh(sys.pv.yieldKWh) + ' a day.';
     if (sys.goal === 'grid') return 'Makes about ' + kwh(sys.pv.yieldKWh) + ' a day, around ' + pct(sys.pv.coverage) + ' of the electricity you use.';
-    var t = 'Keeps your ' + pw(L.runW) + ' load going for about ' + hrs(sys.battery.runtimeH) + ' on battery';
+    var t = bw ? 'Covers about ' + bw.normal + ' of your normal use on battery, or ' + bw.full + ' with the full ' + pw(L.runW) + ' running' : 'Keeps your ' + pw(L.runW) + ' load going for about ' + hrs(sys.battery.runtimeH) + ' on battery';
     if (sys.pv) t += ', and the panels make about ' + kwh(sys.pv.yieldKWh) + ' a day';
     return t + '.';
   }
@@ -371,6 +377,7 @@
     if (!res.fromStock) n.push('Nothing in stock in ' + region().label + ' fits this exactly, so this system uses items we would order for you.');
     if (sys.tight) n.push('The inverter runs close to its limit. Moving a heavy appliance off the battery gives it more room.');
     if (sys.pv && sys.pv.capped) n.push('The inverter takes about ' + pw(sys.inverter.item.pvMaxW * sys.inverter.units) + ' of panels at most, so solar covers ' + pct(sys.pv.coverage) + ' instead of ' + pct(state.coverage) + '.');
+    if (sys.pv && sys.pv.coverage < 0.99 && (sys.goal === 'off' || (sys.goal === 'biz' && sys.bizMode === 'off'))) n.push('The panels make about ' + pct(sys.pv.coverage) + ' of what you use in a day. With no grid, the rest needs a generator, or a lighter load.');
     if (sys.goal === 'grid') n.push('Grid-tied inverters switch off in a power cut for safety. Choose Power backup if you need power during cuts.');
     if (sys.inverter.item.phase === 3) n.push('This inverter needs a three-phase supply.');
     if (sys.dcPump) n.push('The DC pump datasheets give head and outlet size but no wattage, so our team sizes the panels from the pump curve and your daily water need on the quote.' + (sys.inverter.item.controller || sys.inverter.item.type === 'sub' && sys.inverter.item.head === 120 ? '' : ' Ask for the matching DC pump controller with it.'));
@@ -405,11 +412,13 @@
     if (sys.battery) {
       s.push('The inverter must carry the running load with room to spare and survive the start. Where a surge rating is published we use it, otherwise the start has to fit inside the rating.');
       var depthTxt = pct(sys.battery.model.dod || 0.9) + ' usable depth, plus 15% reserve';
-      if (sys.battery.builtIn) s.push('The cabinets hold ' + pw(L.avgW) + ' for ' + hrs(state.hours) + ', after ' + pct(A.invEff) + ' conversion efficiency and ' + depthTxt + '. Each cabinet has its own converter, so power and storage grow together.');
-      else s.push('The battery holds ' + pw(L.avgW) + ' for ' + hrs(state.hours) + ', after ' + pct(A.invEff) + ' inverter efficiency and ' + depthTxt + '. It sits on the inverter\'s own ' + sys.battery.busV + ' V and can deliver the running power.');
-      if (L.direct) s.push('Not everything runs flat out through a cut, so the battery is sized on ' + pct(A.directAvgShare) + ' of your load as the average.');
+      if (sys.battery.builtIn) s.push('The cabinets hold ' + pw(L.backupW) + ' for ' + hrs(state.hours) + ', after ' + pct(A.invEff) + ' conversion efficiency and ' + depthTxt + '. Each cabinet has its own converter, so power and storage grow together.');
+      else s.push('The battery holds ' + pw(L.backupW) + ' for ' + hrs(state.hours) + ', after ' + pct(A.invEff) + ' inverter efficiency and ' + depthTxt + '. It sits on the inverter\'s own ' + sys.battery.busV + ' V and can deliver the running power.');
+      if (L.backupW < L.avgW - 1) s.push('A cut of ' + hrs(state.hours) + ' cannot use more electricity than your whole day does, ' + kwh(L.dailyWh / 1000) + '. So the battery is sized on that, which is ' + pw(L.backupW) + ' on average, not on ' + pw(L.avgW) + ' for every hour.');
+      else if (!L.direct && L.avgW < L.runW - 1) s.push('Fridges and ACs cycle on and off, so the average draw is ' + pw(L.avgW) + ' while ' + pw(L.runW) + ' is the most running together.');
       if (sys.goal === 'biz') s.push('For a site we take ' + pct(A.bizAvgShare) + ' of the highest load as the average during a cut, and allow ' + pct(A.bizStartAllowance - 1) + ' on top for motors starting.');
     }
+    if (sys.pv && (sys.goal === 'off' || (sys.goal === 'biz' && sys.bizMode === 'off'))) s.push('With no grid to fall back on, the panels are sized ' + pct(A.offGridPvMargin - 1) + ' above your daily use where the inverter takes them, for battery losses and a weaker day.');
     if (sys.pv && sys.goal !== 'pump') s.push('Each kWp of panels makes about ' + nd(state.psh * A.perfRatio, 2) + ' kWh a day here, from ' + nd(state.psh, 1) + ' peak sun hours and a ' + pct(A.perfRatio) + ' performance ratio.');
     s.push('We build every combination the stock in ' + region().label + ' allows, keep the ones that do the job, and rank them on fit, lithium life, how much stock backs each part and how few parts it needs. Stock checked ' + stockDate() + '.');
     return '<details class="how"><summary>How we picked this</summary><div class="how-body"><ol>' + s.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ol></div></details>';

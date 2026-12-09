@@ -40,7 +40,7 @@
     var known = opts.dailyKWh > 0;
     return {
       count: 1, items: [], simult: 1, direct: true, estimatedDaily: !known, motors: opts.motors !== false,
-      connectedW: runW, runW: runW, avgW: runW * A.directAvgShare, heavyW: 0,
+      connectedW: runW, runW: runW, avgW: runW, heavyW: 0,
       surgeExtraW: extra, surgeFrom: extra ? { id: 'motor', name: 'Motor start', surge: 3 } : null, peakW: runW + extra,
       dailyWh: known ? opts.dailyKWh * 1000 : runW * A.directDailyHours
     };
@@ -262,7 +262,7 @@
   function batterySystems(load, o, data, have, A, strict, biz) {
     var solar = o.goal === 'off' ? true : !!o.solar;
     var out = [];
-    var needUse = load.avgW * o.backupHours / A.invEff;
+    var needUse = load.backupW * o.backupHours / A.invEff;
     data.INVERTERS.forEach(function (inv) {
       if (!(inv.kind === 'hybrid' || inv.kind === 'offgrid' || ((inv.kind === 'lf' || inv.kind === 'mf') && !biz))) return;
       if (inv.business && !biz) return;
@@ -284,7 +284,7 @@
       if (strict && invShort) return;
 
       // inverters without a solar charger get panels through MPPT charge controllers (DC-coupled)
-      var needPvW = o.coverage * load.dailyWh / (o.psh * A.perfRatio);
+      var needPvW = o.coverage * load.dailyWh / (o.psh * A.perfRatio) * (o.goal === 'off' ? A.offGridPvMargin : 1);
       var ctrl = null;
       if (solar && !inv.solar) {
         ctrl = pickControllers(data, have, needPvW, inv.busV, strict);
@@ -298,7 +298,7 @@
         var batShort = Math.max(0, bank.units - have(m.id));
         if (strict && batShort) return;
         var usableWh = bank.totalWh * m.dod;
-        var runtimeH = load.avgW > 0 ? usableWh * A.invEff / load.avgW : 0;
+        var runtimeH = load.backupW > 0 ? usableWh * A.invEff / load.backupW : 0;
         var pv = null;
         if (solar) {
           var capW = ctrl ? ctrl.capW : inv.pvMaxW * units;
@@ -320,7 +320,7 @@
         if (ctrl) x -= 3 + ctrl.units;
         x -= 6 * (units - 1);
         if (bank.units > 4) x -= 1.5 * (bank.units - 4);
-        if (pv) x -= Math.max(0, pv.target - pv.coverage) * 40;
+        if (pv) x -= Math.max(0, pv.target - pv.coverage) * (o.goal === 'off' ? 200 : 40);
         if (tight) x -= 5;
         out.push(finish({
           goal: o.goal,
@@ -437,7 +437,7 @@
 
   function businessSystems(load, o, data, have, A, strict) {
     var out = [];
-    var needPvW = o.coverage * load.dailyWh / (o.psh * A.perfRatio);
+    var needPvW = o.coverage * load.dailyWh / (o.psh * A.perfRatio) * (o.bizMode === 'off' ? A.offGridPvMargin : 1);
     if (o.bizMode === 'grid') {
       gridPlants(needPvW, data, have, strict, needPvW < 6500).slice(0, 6).forEach(function (plan) {
         var sys = plantSystem(plan, needPvW, load, o, data, have, A, strict);
@@ -447,7 +447,7 @@
       return out;
     }
     var off = o.bizMode === 'off';
-    var nominal = load.avgW * o.backupHours / A.invEff / 0.9 * 1.15;
+    var nominal = load.backupW * o.backupHours / A.invEff / 0.9 * 1.15;
 
     // 1. low-voltage hybrids, paralleled where the datasheet allows
     batterySystems(load, { goal: off ? 'off' : 'backup', backupHours: o.backupHours, solar: true, coverage: o.coverage, psh: o.psh }, data, have, A, strict, true)
@@ -471,10 +471,10 @@
         var pv = pvSummary(pick, load.dailyWh, o.psh, A); pv.target = o.coverage;
         pv.fill = fillFor(pv, data, have, needPvW, inv.pvMaxW * units, inv.trackers * units, load.dailyWh, o.psh, A);
         var L = load.runW / (inv.ratedW * units);
-        var x = 4 - Math.max(0, L - 0.75) * 80 - Math.max(0, pv.target - pv.coverage) * 40 - (units - 1) * 1.5 - (tight ? 5 : 0) - Math.max(0, usable / nominal / 0.9 - 1.5) * 6;
+        var x = 4 - Math.max(0, L - 0.75) * 80 - Math.max(0, pv.target - pv.coverage) * (off ? 200 : 40) - (units - 1) * 1.5 - (tight ? 5 : 0) - Math.max(0, usable / nominal / 0.9 - 1.5) * 6;
         out.push(finish({
           goal: 'biz', bizMode: o.bizMode, inverter: { item: inv, units: units, short: invShort },
-          battery: { model: m, units: n, series: 1, parallel: n, busV: m.v, hv: true, totalKWh: n * m.kWh, usableKWh: usable / 1000, needKWh: nominal / 1000, runtimeH: usable * A.invEff / load.avgW, short: bShort },
+          battery: { model: m, units: n, series: 1, parallel: n, busV: m.v, hv: true, totalKWh: n * m.kWh, usableKWh: usable / 1000, needKWh: nominal / 1000, runtimeH: usable * A.invEff / load.backupW, short: bShort },
           pv: pv, loadPct: L, peakPct: load.peakW / (inv.ratedW * units), tight: tight
         }, data, have, A, x));
       });
@@ -488,7 +488,7 @@
       if (strict && invShort) return;
       var usable = units * m.kWh * 0.9 * 1000;
       var sys = { goal: 'biz', bizMode: o.bizMode, inverter: { item: m, units: units, short: invShort },
-        battery: { model: m, builtIn: true, units: units, totalKWh: units * m.kWh, usableKWh: usable / 1000, needKWh: nominal / 1000, runtimeH: usable * A.invEff / load.avgW, short: 0 },
+        battery: { model: m, builtIn: true, units: units, totalKWh: units * m.kWh, usableKWh: usable / 1000, needKWh: nominal / 1000, runtimeH: usable * A.invEff / load.backupW, short: 0 },
         loadPct: load.runW / (m.ratedW * units), peakPct: load.peakW / (m.ratedW * units), tight: false };
       var x = 2 - Math.max(0, usable / nominal / 0.9 - 1.5) * 6;
       if (m.pvMaxW) {
@@ -503,7 +503,7 @@
         sys.extraInverters = [{ item: plant.inverter.item, units: plant.inverter.units, short: plant.inverter.short }].concat(plant.extraInverters);
         sys.acCoupled = true;
       }
-      x -= Math.max(0, sys.pv.target - sys.pv.coverage) * 40;
+      x -= Math.max(0, sys.pv.target - sys.pv.coverage) * (off ? 200 : 40);
       out.push(finish(sys, data, have, A, x));
     });
     return out;
@@ -544,6 +544,9 @@
         surgeExtraW: runW * (A.bizStartAllowance - 1), surgeFrom: null, peakW: runW * A.bizStartAllowance, dailyWh: (opts.monthlyKWh || 0) * 1000 / 30 };
     } else if (o.goal !== 'pump' && opts.loadW > 0) load = directLoad(opts, A);
     else load = computeLoad(qty, data, opts.simult);
+    // What the battery has to carry through a cut. It is the average draw, but a cut cannot use more
+    // electricity than the whole day does, so a long cut is sized on the day's use spread over it.
+    load.backupW = o.backupHours > 0 && load.dailyWh > 0 ? Math.min(load.avgW, load.dailyWh / o.backupHours) : load.avgW;
     var res = { load: load, goal: o.goal, opts: o, best: null, alternatives: [], expert: false, fromStock: true, firstChoice: null };
     if (o.goal === 'biz') {
       if (!(opts.peakKW > 0) || !(opts.monthlyKWh > 0)) return res;
