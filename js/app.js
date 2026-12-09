@@ -223,7 +223,8 @@
     return Object.keys(HUBS).filter(function (r) { return r !== here && qtyAt(id, r) >= need; });
   }
   function stockChip(item, need, short) {
-    if (!short) return '<span class="chip-stock">In stock</span>';
+    var have = qtyAt(item.id, region().stock), cap = (STOCK && STOCK.cap) || A.stockCap;
+    if (!short) return '<span class="chip-stock">' + (have >= cap ? cap + '+' : have) + ' in stock</span>';
     var alt = elsewhere(item.id, short);
     if (alt.length) return '<span class="chip-stock part">' + (need - short > 0 ? (need - short) + ' in stock here, ' : 'Not in stock here, ') + short + ' from ' + esc(alt.map(function (r) { return HUBS[r]; }).join(' or ')) + '</span>';
     if (short < need) return '<span class="chip-stock part">' + (need - short) + ' in stock, ' + short + ' to order</span>';
@@ -470,7 +471,7 @@
       (alts ? '<div class="alts"><h3>Other ways from stock</h3>' + alts + '</div>' : '') +
       howHtml(sys, res) +
       '<div class="share-row"><button type="button" class="btn btn-small btn-ghost" id="copy-link">Copy a link to this</button><button type="button" class="btn btn-small btn-ghost" id="print">Print or save as PDF</button></div>' +
-      '<p class="fine">Indicative sizing for a quote. Shade, roof angle, cable runs and how you use your appliances change real output. Prices come from our sales team.</p>' +
+      '<p class="fine">Indicative sizing for a quote. Shade, roof angle, cable runs and how you use your appliances change real output.</p>' +
       '</div>';
     countUp(host);
     $('#jump-text').textContent = short(sys.inverter.item.name) + (sys.battery ? ' + ' + kwh(sys.battery.totalKWh) : '') + (sys.pv ? ' + ' + sys.pv.count + ' panels' : '');
