@@ -24,7 +24,7 @@
 
   /* ---------- state ---------- */
   function defaults() {
-    return { goal: 'backup', loadMode: 'direct', loadW: 2000, homeKWh: 0, motors: true, preset: 'p2', qty: clone(byId(D.PRESETS, 'p2').qty), region: 'ae', duration: 'short', hours: 3,
+    return { goal: 'backup', loadMode: 'appliances', loadW: 2000, homeKWh: 0, motors: true, preset: 'custom', qty: {}, region: 'ae', duration: 'short', hours: 3,
       solar: true, coverage: 0.4, psh: 5.5, simult: 0.8, pumpHp: 3, pumpType: 'ac', depthM: 40, outletIn: 3, monthlyKWh: 25000, peakKW: 80, bizMode: 'hybrid', custom: {}, view: 0, all: false, search: '' };
   }
   var state = defaults();
@@ -33,9 +33,7 @@
   function sanitize(src) {
     var s = defaults();
     if (!src || typeof src !== 'object') return s;
-    if (byId(D.GOALS, src.goal)) s.goal = src.goal;
-    // links made before the load could be typed in carry an appliance list
-    s.loadMode = src.loadMode === 'direct' ? 'direct' : 'appliances';
+    // the page asks for appliances only, so the goal and the load mode stay at their defaults
     if (+src.loadW > 0) s.loadW = clamp(Math.round(+src.loadW), 50, 200000);
     if (+src.homeKWh > 0) s.homeKWh = clamp(Math.round(+src.homeKWh), 1, 100000);
     if (typeof src.motors === 'boolean') s.motors = src.motors;
@@ -90,9 +88,6 @@
   function pump() { return D.PUMPS.filter(function (p) { return p.hp === state.pumpHp; })[0]; }
   function goal() { return byId(D.GOALS, state.goal); }
   function direct() { return state.loadMode === 'direct' && state.goal !== 'pump' && state.goal !== 'biz'; }
-  function homeLoad() {
-    return E.directLoad({ loadW: state.loadW, dailyKWh: state.homeKWh / 30, motors: state.motors }, A);
-  }
   function result() {
     return E.recommend(state.qty, {
       loadW: direct() ? state.loadW : 0, dailyKWh: state.homeKWh / 30, motors: state.motors,
@@ -103,27 +98,7 @@
   }
 
   /* ---------- questions ---------- */
-  var ICONS = {
-    backup: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7" width="16" height="10" rx="2"/><path d="M21 11v2M10 9l-2 3h4l-2 3"/></svg>',
-    grid: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10l9-6 9 6"/><path d="M5 10v10h14V10"/><path d="M10 20v-5h4v5"/><circle cx="18" cy="4" r="0"/></svg>',
-    off: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5L19 19M19 5l-1.5 1.5M6.5 17.5L5 19"/></svg>',
-    biz: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21V10l6 3V10l6 3V6l6 3v12z"/><path d="M7 17h2M12 17h2M17 17h2"/></svg>',
-    pump: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3s5 6 5 10a5 5 0 0 1-10 0c0-4 5-10 5-10z"/></svg>'
-  };
-
   function renderQuestions() {
-    $('#goals').innerHTML = D.GOALS.map(function (g) {
-      return '<label class="goal"><input type="radio" name="goal" value="' + g.id + '"' + (g.id === state.goal ? ' checked' : '') + '>' +
-        '<span class="goal-body">' + ICONS[g.id] + '<strong>' + esc(g.label) + '</strong><span>' + esc(g.hint) + '</span></span></label>';
-    }).join('');
-    $('#presets').innerHTML = D.PRESETS.map(function (p) {
-      return '<label class="chip"><input type="radio" name="preset" value="' + p.id + '"' + (state.preset === p.id ? ' checked' : '') + '>' +
-        '<span class="chip-body" title="' + esc(p.hint) + '"><span class="chip-title">' + esc(p.label) + '</span></span></label>';
-    }).join('');
-    $('#pumps').innerHTML = D.PUMPS.map(function (p) {
-      return '<label class="chip"><input type="radio" name="pump" value="' + p.hp + '"' + (state.pumpHp === p.hp ? ' checked' : '') + '>' +
-        '<span class="chip-body"><span class="chip-title">' + p.hp + ' HP</span></span></label>';
-    }).join('');
     $('#region').innerHTML = D.REGIONS.map(function (r) { return '<option value="' + r.id + '"' + (r.id === state.region ? ' selected' : '') + '>' + esc(r.label) + '</option>'; }).join('');
     $('#durations').innerHTML = D.DURATIONS.map(function (d) {
       return '<label class="chip"><input type="radio" name="duration" value="' + d.id + '"' + (state.duration === d.id ? ' checked' : '') + '>' +
@@ -133,7 +108,6 @@
       return '<label class="radio-item"><input type="radio" name="together" value="' + o[0] + '"' + (o[0] === state.simult ? ' checked' : '') + '>' +
         '<span class="ri-body"><strong>' + o[1] + '</strong><span>' + o[2] + '</span></span></label>';
     }).join('');
-    $('#quick').innerHTML = [500, 1000, 2000, 3000, 5000, 8000].map(function (w) { return '<button type="button" data-loadw="' + w + '" aria-pressed="false">' + pw(w) + '</button>'; }).join('');
     renderAppliances();
     syncControls();
   }
@@ -149,25 +123,10 @@
   function syncControls() {
     var g = state.goal;
     var biz = g === 'biz';
-    $('#q-home').hidden = g === 'pump' || biz;
-    $('#q-biz').hidden = !biz;
-    $('#monthly').value = state.monthlyKWh; $('#peak').value = state.peakKW;
-    $$('input[name="bizmode"]').forEach(function (r) { r.checked = r.value === state.bizMode; });
-    $('#q-pump').hidden = g !== 'pump';
-    $$('input[name="pumptype"]').forEach(function (r) { r.checked = r.value === state.pumpType; });
-    $('#pump-ac').hidden = state.pumpType !== 'ac';
-    $('#pump-sub').hidden = state.pumpType !== 'sub';
-    $('#pump-surf').hidden = state.pumpType !== 'surf';
-    $('#depth').value = state.depthM;
-    $$('input[name="outlet"]').forEach(function (r) { r.checked = +r.value === state.outletIn; });
     $('#q-duration').hidden = g === 'grid' || g === 'pump' || (biz && state.bizMode === 'grid');
     $('#solar-row').hidden = g !== 'backup';
     $('#solar').checked = state.solar;
     var dir = direct();
-    $$('input[name="loadmode"]').forEach(function (r) { r.checked = r.value === state.loadMode; });
-    $('#load-direct').hidden = state.loadMode !== 'direct';
-    $('#load-appl').hidden = state.loadMode === 'direct';
-    $('#loadw').value = state.loadW; $('#homekwh').value = state.homeKWh || ''; $('#motors').checked = state.motors;
     $('#hours-block').hidden = g === 'grid' || g === 'pump' || (biz && state.bizMode === 'grid');
     $('#coverage-block').hidden = g === 'pump' || (g === 'backup' && !state.solar);
     $('#together-block').hidden = g === 'pump' || biz || dir;
@@ -175,22 +134,11 @@
     $('#coverage').value = Math.round(state.coverage * 100); $('#coverage-out').textContent = Math.round(state.coverage * 100) + '%';
     $('#psh').value = nd(state.psh, 1);
     var L = E.computeLoad(state.qty, AD(), state.simult);
-    var DL = homeLoad();
-    $$('#quick button').forEach(function (b) { b.setAttribute('aria-pressed', String(+b.dataset.loadw === state.loadW)); });
-    $('#load-meter').innerHTML = meter(DL, state.loadW > A.maxConnectedW ? 'For a load this size choose Business, factory or project above.' : DL.estimatedDaily ? 'The daily figure is our estimate. Add your monthly units for a closer one.' : 'The daily figure comes from your bill.');
-    $('#appl-meter').innerHTML = meter(L, !L.count ? 'Nothing picked yet. Tap your appliances above.' : L.connectedW > A.maxConnectedW ? 'For a load this size choose Business, factory or project above.'
+    $('#appl-meter').innerHTML = meter(L, !L.count ? 'Nothing picked yet. Tap your appliances above.' : L.connectedW > A.maxConnectedW ? 'A load this size needs a site survey. Our engineers will size it with you.'
       : L.count + ' items, ' + pw(L.connectedW) + ' if all were on at once.' + (L.surgeFrom && L.surgeExtraW ? ' Biggest motor start: ' + L.surgeFrom.name + '.' : ''));
   }
 
   /* ---------- appliance list (fine-tune) ---------- */
-  function matchPreset() {
-    var cur = state.qty, keys = Object.keys(cur).filter(function (k) { return cur[k] > 0; });
-    for (var i = 0; i < D.PRESETS.length; i++) {
-      var pk = Object.keys(D.PRESETS[i].qty);
-      if (pk.length === keys.length && pk.every(function (k) { return cur[k] === D.PRESETS[i].qty[k]; })) return D.PRESETS[i].id;
-    }
-    return 'custom';
-  }
   var POPULAR = ['led9', 'fan', 'ac1', 'ac15', 'fridge', 'freezer', 'tv', 'router', 'laptop', 'wm', 'micro', 'pump05'];
   var CAT_ICONS = {
     lights: '<path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-4 10.5c.7.7 1 1.5 1 2.5h6c0-1 .3-1.8 1-2.5A6 6 0 0 0 12 3z"/>',
@@ -238,8 +186,6 @@
     n = clamp(n, 0, MAXQ);
     if (n) state.qty[id] = n; else delete state.qty[id];
     renderAppliances();
-    var m = matchPreset();
-    if (m !== state.preset) { state.preset = m; $$('input[name="preset"]').forEach(function (r) { r.checked = r.value === m; }); }
     changed();
   }
 
@@ -476,7 +422,7 @@
     current = res;
     var r = region();
     if (!res.best) {
-      var why = res.expert ? 'This is bigger than we size online. Our engineers design systems like this from a site survey.' : (direct() ? 'Enter your load and the system appears here.' : 'Pick a home like yours or add your equipment and the system appears here.');
+      var why = res.expert ? 'This is bigger than we size online. Our engineers design systems like this from a site survey.' : (direct() ? 'Enter your load and the system appears here.' : 'Tap your appliances above and your system appears here.');
       host.innerHTML = '<div class="answer-card"><p class="headline">' + esc(why) + '</p><div class="answer-cta"><a class="btn btn-wa" target="_blank" rel="noopener" href="https://wa.me/' + r.wa + '?text=' + encodeURIComponent('Hello EURONET, I need help sizing a solar system. ' + shareUrl()) + '">Talk to an engineer on WhatsApp</a></div></div>';
       $('#jump-text').textContent = 'Your system';
       return;
