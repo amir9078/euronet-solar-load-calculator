@@ -213,14 +213,15 @@
   }
 
   function statsHtml(sys, res) {
-    var L = res.load, h = state.hours;
+    var L = res.load, h = state.hours, on = !!sys;
     var backup = '<div class="stat-tile stat-backup"><span class="k">Backup time</span>' +
-      '<div class="bat-adj" role="group" aria-label="Backup time"><button type="button" data-bat="-1" aria-label="One hour less"' + (h <= 1 ? ' disabled' : '') + '>&minus;</button>' +
-      '<span class="v">' + hrs(h) + '</span><button type="button" data-bat="1" aria-label="One hour more"' + (h >= 24 ? ' disabled' : '') + '>+</button></div>' +
-      '<span class="sub">Battery lasts about ' + hrs(sys.battery.runtimeH) + '</span></div>';
-    var t = [['Total load', pw(L.runW), 'Everything on together'], ['Used in a day', kwh(L.dailyWh / 1000), 'By your appliances']];
-    if (sys.pv) t.push(['Solar a day', kwh(sys.pv.yieldKWh), nd(state.psh, 1) + ' sun hours in ' + region().label]);
-    return '<div class="stats">' + t.map(function (x) { return '<div class="stat-tile"><span class="k">' + x[0] + '</span><span class="v">' + x[1] + '</span><span class="sub">' + esc(x[2]) + '</span></div>'; }).join('') + backup + '</div>';
+      '<span class="v">' + hrs(h) + '</span>' +
+      '<div class="bat-adj" role="group" aria-label="Adjust the backup time"><button type="button" data-bat="-1" aria-label="One hour less"' + (h <= 1 ? ' disabled' : '') + '>&minus;</button>' +
+      '<span>Adjust</span><button type="button" data-bat="1" aria-label="One hour more"' + (h >= 24 ? ' disabled' : '') + '>+</button></div>' +
+      '<span class="sub">' + (on ? 'This battery lasts about ' + hrs(sys.battery.runtimeH) + ' without sun' : 'How long it should run in a power cut') + '</span></div>';
+    var t = [['Peak load', pw(L.runW), 'Everything running together'], ['Daily energy', kwh(L.dailyWh / 1000), 'Power needed in a day']];
+    if (on && sys.pv) t.push(['Solar a day', kwh(sys.pv.yieldKWh), nd(state.psh, 1) + ' sun hours in ' + region().label, ' stat-sun']);
+    return '<div class="stats' + (t.length === 3 ? ' stats-4' : '') + '">' + t.map(function (x) { return '<div class="stat-tile' + (x[3] || '') + '"><span class="k">' + x[0] + '</span><span class="v">' + x[1] + '</span><span class="sub">' + esc(x[2]) + '</span></div>'; }).join('') + backup + '</div>';
   }
 
   function notesHtml(sys, res) {
@@ -280,7 +281,7 @@
     var r = region();
     if (!res.best) {
       var why = res.expert ? 'This is bigger than we size online. Our engineers design systems like this from a site survey.' : 'Tap your appliances above and your system appears here.';
-      host.innerHTML = '<div class="answer-card"><p class="headline">' + esc(why) + '</p><div class="answer-cta"><a class="btn btn-wa" target="_blank" rel="noopener" href="https://wa.me/' + r.wa + '?text=' + encodeURIComponent('Hello EURONET, I need help sizing a solar system. ' + shareUrl()) + '">Talk to an engineer on WhatsApp</a></div></div>';
+      host.innerHTML = '<div class="answer-card"><p class="headline">' + esc(why) + '</p>' + (res.expert ? '' : statsHtml(null, res)) + '<div class="answer-cta"><a class="btn btn-wa" target="_blank" rel="noopener" href="https://wa.me/' + r.wa + '?text=' + encodeURIComponent('Hello EURONET, I need help sizing a solar system. ' + shareUrl()) + '">Talk to an engineer on WhatsApp</a></div></div>';
       $('#jump-text').textContent = 'Your system';
       return;
     }
