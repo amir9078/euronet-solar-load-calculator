@@ -196,12 +196,12 @@ body.at-answer .jump { transform: translateY(110%); }
 
 /* the three figures as big cards: peak load, daily energy, backup time with adjust */
 .stats, .stats.stats-4 { grid-template-columns: repeat(2, 1fr); gap: 12px; }
-.stats .stat-tile { text-align: center; padding: 16px 12px 14px; border-radius: 14px; border-left: 5px solid var(--indigo); box-shadow: 0 4px 14px rgba(15, 16, 53, .06); }
+.stats .stat-tile { text-align: center; padding: 16px 12px 14px; border-radius: 14px; box-shadow: 0 4px 14px rgba(15, 16, 53, .06); }
 .stats .stat-tile .k { font-size: 12px; letter-spacing: .08em; }
 .stats .stat-tile .v { font-size: 1.75rem; line-height: 1.2; margin-top: 6px; color: var(--ink); }
 .stats .stat-tile .sub { margin-top: 6px; font-size: 12px; }
-.stats .stat-sun { border-left-color: #F5A623; }
-.stats .stat-backup { grid-column: 1 / -1; border-left-color: #1E9E55; background: #F5FCF7; }
+.stats .stat-sun { background: #FFF9EC; border-color: #F6E3B5; }
+.stats .stat-backup { grid-column: 1 / -1; background: #F5FCF7; border-color: #BFE6CF; }
 .stats .stat-backup .v { color: #1E9E55; font-size: 2rem; }
 .stats .stat-backup .bat-adj { display: inline-flex; justify-content: center; align-items: center; gap: 14px; margin: 10px auto 0; padding: 0; border: 0; max-width: none; }
 .stats .stat-backup .bat-adj span { font-size: 12px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
