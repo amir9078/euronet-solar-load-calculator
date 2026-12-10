@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Solar Calculator | EURONET</title>
+  <meta name="description" content="Pick your appliances and get the best EURONET solar system for them, with the inverter, batteries, panels and fitting kit.">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#2E3091">
+  <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700&display=swap">
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/finder.css">
+</head>
+<body>
+  <a class="skip" href="#ask">Skip to the questions</a>
+
+  <header class="site-header">
+    <div class="wrap header-row">
+      <a class="logo" href="https://www.euronetworld.com/products/solar-energy" aria-label="EURONET solar energy products">
+        <img src="assets/euronet-logo.svg" alt="EURONET" width="150" height="29">
+      </a>
+      <nav class="header-links" aria-label="Site">
+        <a href="https://www.euronetworld.com/products/solar-energy">Solar products</a>
+        <a class="btn btn-small btn-ghost" href="https://www.euronetworld.com/contact">Contact us</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="hero hero-tight">
+      <div class="wrap">
+        <h1>Solar calculator for <span class="hl">your home</span></h1>
+        <p class="lead">Tap the appliances you have. We work out your load and show the best EURONET solar system for it.</p>
+      </div>
+    </section>
+
+    <div class="wrap layout">
+      <section id="ask" class="ask" aria-labelledby="h-ask" tabindex="-1">
+        <h2 id="h-ask" class="sr">Your needs</h2>
+
+        <div class="q" id="q-home">
+          <h3 class="q-title"><span class="q-num">1</span>Pick your appliances</h3>
+          <div id="load-appl">
+            <div class="appl-top">
+              <p class="hint">Tap an appliance to add one. Tap again for more.</p>
+              <label class="search">
+                <span class="sr">Search appliances</span>
+                <input id="search" type="search" placeholder="Search appliances" autocomplete="off">
+              </label>
+            </div>
+            <div id="appliances" class="tiles"></div>
+            <p id="no-match" class="empty" hidden>Nothing matches that search. Try a shorter word.</p>
+            <div class="appl-actions">
+              <button type="button" class="btn btn-small btn-ghost" id="show-all"></button>
+              <button type="button" class="btn btn-small btn-ghost" id="add-own">+ Add your own device</button>
+              <button type="button" class="btn btn-small btn-quiet" id="clear-all" hidden>Clear all</button>
+            </div>
+            <div id="mylist"></div>
+            <div class="load-meter" id="appl-meter"></div>
+          </div>
+        </div>
+
+        <div class="q">
+          <h3 class="q-title"><span class="q-num">2</span>Your country</h3>
+          <div class="where">
+            <div>
+              <label class="label" for="region">Country</label>
+              <select id="region"></select>
+              <p class="hint" id="sun-note"></p>
+            </div>
+          </div>
+          <div class="switch-row" id="solar-row">
+            <input id="solar" type="checkbox" role="switch">
+            <label for="solar">Add solar panels</label>
+          </div>
+        </div>
+      </section>
+
+      <section id="answer" class="answer" aria-labelledby="h-answer" aria-live="polite" tabindex="-1">
+        <h2 id="h-answer" class="sr">Your system</h2>
+        <div id="answer-body"><p class="loading">Sizing your system</p></div>
+      </section>
+    </div>
+  </main>
+
+  <div class="jump" id="jump" role="region" aria-label="Your system shortcut">
+    <div class="wrap jump-row">
+      <span id="jump-text">Your system</span>
+      <a class="btn btn-small btn-primary" href="#answer">See it</a>
+    </div>
+  </div>
+
+  <footer class="site-footer">
+    <div class="wrap footer-row">
+      <p>EURONET Technologies LLC, Dubai. ISO 9001:2015 certified. Own-brand solar, power and IoT products through 3,000+ partners in 60+ countries.</p>
+      <p><a href="https://www.euronetworld.com/products/solar-energy">All solar products</a> <span aria-hidden="true">·</span> <a href="https://www.euronetworld.com/contact">Contact</a></p>
+    </div>
+  </footer>
+
+  <script src="js/data.js"></script>
+  <script src="js/catalog.js"></script>
+  <script src="js/engine.js"></script>
+  <script src="js/app.js"></script>
+  <script>document.addEventListener("click", function (e) { var a = e.target.closest && e.target.closest('a[href^="http"]'); if (a) a.target = "_blank"; }, true);</script>
+</body>
+</html>
