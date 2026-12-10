@@ -223,3 +223,13 @@ body.at-answer .jump { transform: translateY(110%); }
 .related.alts .alt .ph { width: 72px; height: 72px; background: #fff; border: 1px solid var(--line); }
 .related.alts .alt { grid-template-columns: 72px 1fr; }
 @media (min-width: 720px) and (max-width: 1099px) { .related.alts { grid-template-columns: repeat(2, 1fr); } }
+
+/* fitting parts, grouped by what they do */
+.kit-groups { display: grid; gap: 10px; }
+.kit-group { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; }
+.kit-group h4 { margin: 0; font-size: .95rem; }
+.kit-group .kit-what { margin: 2px 0 0; font-size: 12.5px; color: var(--muted); }
+.kit-group ul { list-style: none; margin: 8px 0 0; padding: 0; }
+.kit-group li { display: grid; grid-template-columns: 2.4rem 1fr; gap: 10px; align-items: center; padding: 8px 0; border-top: 1px solid var(--line); font-size: 14px; }
+.kit-group .kq { display: grid; place-items: center; height: 2rem; border-radius: 8px; background: #F5FCF7; border: 1px solid #BFE6CF; color: #1E9E55; font-weight: 700; font-size: 13.5px; }
+.kit-group .why { display: block; font-size: 12.5px; color: var(--muted); }

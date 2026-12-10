@@ -225,11 +225,24 @@
   }
 
   var ALT_NAMES = { lead: 'Lead-acid battery version', outdoor: 'Outdoor version (IP65)', lithium: 'Lithium battery version', other: 'Another inverter', budget: 'Budget inverter version' };
+  var KIT_GROUPS = [
+    { title: 'Breakers', what: 'Safety switches that cut the power if something goes wrong.', roles: ['bat-breaker', 'ac-breaker', 'pv-breaker'] },
+    { title: 'Surge protection', what: 'Protects the system from lightning and power spikes.', roles: ['spd'] },
+    { title: 'Combiner box and connectors', what: 'Joins the solar panels to the inverter.', roles: ['combiner', 'mc4'] },
+    { title: 'Cable', what: 'Wiring between the panels and the inverter.', roles: ['cable'] }
+  ];
   function kitHtml(sys) {
     if (!sys.kit.length) return '';
-    return '<div class="related"><h3>Parts to fit it</h3><ul class="kit-list">' + sys.kit.map(function (k) {
-      return '<li><span class="kq">' + k.qty + ' &times;</span><span>' + esc(k.item.name) + '<span class="why">' + esc(k.why) + '</span></span></li>';
-    }).join('') + '</ul><p class="hint">Typical quantities. Your installer confirms them on site.</p></div>';
+    var groups = KIT_GROUPS.map(function (g) {
+      var rows = sys.kit.filter(function (k) { return g.roles.indexOf(k.item.role) >= 0; })
+        .sort(function (a, b) { return g.roles.indexOf(a.item.role) - g.roles.indexOf(b.item.role); });
+      if (!rows.length) return '';
+      return '<div class="kit-group"><h4>' + g.title + '</h4><p class="kit-what">' + g.what + '</p><ul>' + rows.map(function (k) {
+        return '<li><span class="kq">' + k.qty + '</span><span><strong>' + esc(k.item.name) + '</strong><span class="why">' + esc(k.why) + '</span></span></li>';
+      }).join('') + '</ul></div>';
+    }).join('');
+    return '<div class="related"><h3>Parts to fit it</h3><div class="kit-groups">' + groups +
+      '</div><p class="hint">Typical quantities. Your installer confirms them on site.</p></div>';
   }
   function altsHtml(opts) {
     var html = opts.map(function (o, i) {

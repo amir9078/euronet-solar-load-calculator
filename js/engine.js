@@ -113,11 +113,14 @@
       var ra = prefRank(data, 'panels', a.panel), rb = prefRank(data, 'panels', b.panel);
       if (ra < 0) ra = 1e9;
       if (rb < 0) rb = 1e9;
-      // fully stocked first, then fewer missing, then our preferred panel, then closest above the target, then bigger panels
+      // fully stocked first, then fewer missing, then our preferred panel, then an array that reaches the target,
+      // then the fewest panels (bigger panels, less roof and wiring), then closest to the target
       var better = (a.short === 0) !== (b.short === 0) ? a.short === 0
         : a.short !== b.short ? a.short < b.short
         : ra !== rb ? ra < rb
-        : Math.abs(a.over) !== Math.abs(b.over) ? (a.over >= 0) !== (b.over >= 0) ? a.over >= 0 : Math.abs(a.over) < Math.abs(b.over)
+        : (a.over >= 0) !== (b.over >= 0) ? a.over >= 0
+        : a.over >= 0 && a.count !== b.count ? a.count < b.count
+        : Math.abs(a.over) !== Math.abs(b.over) ? Math.abs(a.over) < Math.abs(b.over)
         : a.panel.wp > b.panel.wp;
       if (better) best = cand;
     });
@@ -219,11 +222,9 @@
       add(byId(data.ACCESSORIES, 'spd2'), inputs, 'Lightning and surge protection, one per solar input');
       add(byId(data.ACCESSORIES, 'mc4'), strings * 2, 'Two per panel string');
       add(byId(data.ACCESSORIES, 'cable6'), Math.max(1, Math.ceil(sys.pv.count / 20)), 'Panel wiring');
-      if (strings > inputs) {
-        var per = Math.ceil(strings / inputs);
-        var cb = data.ACCESSORIES.filter(function (a) { return a.role === 'combiner' && a.strings >= per; }).sort(function (a, b) { return a.strings - b.strings; })[0];
-        add(cb, inputs, 'Joins ' + per + ' strings into each solar input');
-      }
+      var per = Math.ceil(strings / inputs);
+      var cb = data.ACCESSORIES.filter(function (a) { return a.role === 'combiner' && a.strings >= per; }).sort(function (a, b) { return a.strings - b.strings; })[0];
+      add(cb, inputs, per > 1 ? 'Joins ' + per + ' strings into each solar input' : 'One safe connection point for the panel cables, one per solar input');
     }
     return out;
   }
