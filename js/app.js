@@ -224,6 +224,23 @@
     return '<div class="stats' + (t.length === 3 ? ' stats-4' : '') + '">' + t.map(function (x) { return '<div class="stat-tile' + (x[3] || '') + '"><span class="k">' + x[0] + '</span><span class="v">' + x[1] + '</span><span class="sub">' + esc(x[2]) + '</span></div>'; }).join('') + backup + '</div>';
   }
 
+  var ALT_NAMES = { lead: 'Lead-acid battery version', outdoor: 'Outdoor version (IP65)', lithium: 'Lithium battery version', other: 'Another inverter', budget: 'Budget inverter version' };
+  function kitHtml(sys) {
+    if (!sys.kit.length) return '';
+    return '<div class="related"><h3>Parts to fit it</h3><ul class="kit-list">' + sys.kit.map(function (k) {
+      return '<li><span class="kq">' + k.qty + ' &times;</span><span>' + esc(k.item.name) + '<span class="why">' + esc(k.why) + '</span></span></li>';
+    }).join('') + '</ul><p class="hint">Typical quantities. Your installer confirms them on site.</p></div>';
+  }
+  function altsHtml(opts) {
+    var html = opts.map(function (o, i) {
+      if (i === state.view) return '';
+      var label = i === 0 ? 'Our best match' : ALT_NAMES[o.label] || 'Another option';
+      var desc = (o.inverter.units > 1 ? o.inverter.units + ' x ' : '') + o.inverter.item.name + (o.battery && !o.battery.builtIn ? ' with ' + o.battery.units + ' x ' + o.battery.model.name : '');
+      return '<div class="alt"><div class="ph"><img src="' + esc(o.inverter.item.img) + '" alt="" loading="lazy"></div><div><strong>' + esc(label) + '</strong><p>' + esc(desc) + '</p>' +
+        '<button type="button" class="btn btn-small btn-ghost" data-view="' + i + '">Show this one</button></div></div>';
+    }).join('');
+    return html ? '<div class="related alts"><h3>Other systems that also work</h3>' + html + '</div>' : '';
+  }
   function notesHtml(sys, res) {
     var n = [];
     if (sys.tight) n.push('The inverter runs close to its limit. Moving a heavy appliance off the battery gives it more room.');
@@ -268,34 +285,44 @@
   // one hour more or less backup; the battery is sized again each time
   function stepBackup(dir) {
     state.hours = clamp(state.hours + dir, 1, 24);
-    save(); renderAnswer();
-    var again = $('[data-bat="' + dir + '"]'); if (again && !again.disabled) again.focus();
+    // stay on the same kind of system if the customer was looking at another option
+    if (state.view && shown) {
+      var r2 = result(), o2 = r2.best ? [r2.best].concat(r2.alternatives) : [], at = -1;
+      o2.forEach(function (o, i) { if (at < 0 && o.label === shown.label) at = i; });
+      state.view = at > 0 ? at : 0;
+    }
+    save(); renderAnswer(true);
+    var again = $('[data-bat="' + dir + '"]'); if (again && !again.disabled) again.focus({ preventScroll: true });
   }
 
-  var current = null;
-  function renderAnswer() {
-    var host = $('#answer-body');
+  var current = null, shown = null;
+  function renderAnswer(quiet) {
+    var host = $('#answer-body'), pane = $('#answer'), top = pane.scrollTop, howOpen = !!$('.how[open]', host);
     if (!STOCK) return;
     var res = result();
     current = res;
     var r = region();
     if (!res.best) {
       var why = res.expert ? 'This is bigger than we size online. Our engineers design systems like this from a site survey.' : 'Tap your appliances above and your system appears here.';
-      host.innerHTML = '<div class="answer-card"><p class="headline">' + esc(why) + '</p>' + (res.expert ? '' : statsHtml(null, res)) + '<div class="answer-cta"><a class="btn btn-wa" target="_blank" rel="noopener" href="https://wa.me/' + r.wa + '?text=' + encodeURIComponent('Hello EURONET, I need help sizing a solar system. ' + shareUrl()) + '">Talk to an engineer on WhatsApp</a></div></div>';
+      host.innerHTML = '<div class="answer-card' + (quiet ? ' still' : '') + '"><p class="headline">' + esc(why) + '</p>' + (res.expert ? '' : statsHtml(null, res)) + '<div class="answer-cta"><a class="btn btn-wa" target="_blank" rel="noopener" href="https://wa.me/' + r.wa + '?text=' + encodeURIComponent('Hello EURONET, I need help sizing a solar system. ' + shareUrl()) + '">Talk to an engineer on WhatsApp</a></div></div>';
       $('#jump-text').textContent = 'Your system';
       return;
     }
-    var sys = res.best;
+    var opts = [res.best].concat(res.alternatives);
+    if (state.view >= opts.length) state.view = 0;
+    var sys = opts[state.view];
+    shown = sys;
     var wa = 'https://wa.me/' + r.wa + '?text=' + encodeURIComponent(message(sys, res));
     var mail = 'mailto:contact@euronet.co?subject=' + encodeURIComponent('Solar quote request') + '&body=' + encodeURIComponent(message(sys, res));
-    host.innerHTML = '<div class="answer-card">' +
-      '<p class="answer-tag">Your best system</p>' +
+    host.innerHTML = '<div class="answer-card' + (quiet ? ' still' : '') + '">' +
+      '<p class="answer-tag">' + (state.view === 0 ? 'Your best system' : esc(ALT_NAMES[sys.label] || 'Another option')) + '</p>' +
       '<p class="headline">' + esc(headline(sys, res)) + '</p>' +
-      statsHtml(sys, res) + partsHtml(sys, res) + howHtml(sys, res) + notesHtml(sys, res) +
+      statsHtml(sys, res) + partsHtml(sys, res) + howHtml(sys, res) + notesHtml(sys, res) + kitHtml(sys) +
       '<div class="answer-cta"><a class="btn btn-wa" href="' + esc(wa) + '" target="_blank" rel="noopener">Get a quote on WhatsApp</a><a class="btn btn-ghost" href="' + esc(mail) + '">Email this system</a></div>' +
+      altsHtml(opts) +
       '<p class="fine">This is a guide for a quote. Our team confirms the final system for your home.</p>' +
       '</div>';
-    countUp(host);
+    if (quiet) { if (howOpen) $('.how', host).open = true; pane.scrollTop = top; } else countUp(host);
     $('#jump-text').textContent = short(sys.inverter.item.name) + (sys.battery ? ' + ' + kwh(sys.battery.totalKWh) : '') + (sys.pv ? ' + ' + sys.pv.count + ' panels' : '');
   }
 
@@ -401,6 +428,8 @@
       return;
     }
     if (e.target.id === 'clear-all') { state.qty = {}; state.own = []; state.custom = {}; renderAppliances(); changed(); return; }
+    var v = e.target.closest('[data-view]');
+    if (v) { state.view = +v.dataset.view; renderAnswer(true); $('#answer').scrollTop = 0; if (window.innerWidth < 1100) $('#answer').scrollIntoView({ block: 'start' }); return; }
     var bat = e.target.closest('[data-bat]');
     if (bat && !bat.disabled) { stepBackup(+bat.dataset.bat); return; }
   });
